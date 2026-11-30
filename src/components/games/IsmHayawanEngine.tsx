@@ -30,6 +30,7 @@ import { computeIsmScores, pickUnusedArabicLetter } from '../../shared/roomEngin
 import { SoundFX } from '../../utils/soundFx';
 import { CharacterAvatar } from '../CharacterAvatar';
 import { useCharacterReaction } from '../../context/CharacterReactionContext';
+import { apiFetchJson } from '../../utils/apiClient';
 
 interface IsmHayawanEngineProps {
   mode: 'offline' | 'online';
@@ -167,17 +168,22 @@ export const IsmHayawanEngine: React.FC<IsmHayawanEngineProps> = ({
     const runAi = async () => {
       setAiAnalyzing(true);
       try {
-        const res = await fetch('/api/ism/analyze-answers', {
+        const res = await apiFetchJson<{
+          ok?: boolean;
+          fieldScoresByPlayer?: Record<string, Record<IsmFieldKey, number>>;
+          roundTotalsByPlayer?: Record<string, number>;
+          reasonsByPlayer?: Record<string, Record<IsmFieldKey, IsmFieldEvaluation>>;
+          analyzedBy?: 'gemini_ai' | 'saudi_arabic_index';
+        }>('/api/ism/analyze-answers', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             letter: activeLetter,
             players: displayPlayers.map((p) => ({ id: p.id, name: p.name })),
             answersByPlayer: answersMap,
           }),
         });
-        const data = await res.json();
-        if (res.ok && data?.ok) {
+        const data = res.data;
+        if (res.ok && data?.ok && data.fieldScoresByPlayer && data.roundTotalsByPlayer) {
           if (isOnline) {
             onSendAction?.({
               type: 'ism_hayawan_apply_ai_analysis',

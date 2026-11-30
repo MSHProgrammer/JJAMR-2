@@ -32,6 +32,7 @@ import {
 } from '../../data/brokenTvPrompts';
 import { SoundFX } from '../../utils/soundFx';
 import { useCharacterReaction } from '../../context/CharacterReactionContext';
+import { generateRoomQrDataUrl } from '../../utils/qrHelper';
 
 interface BrokenTvEngineProps {
   mode: 'offline' | 'online';
@@ -114,12 +115,15 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
   // Modals & UI helpers
   const [showHowToPlay, setShowHowToPlay] = useState(false);
   const [showQrModal, setShowQrModal] = useState(false);
+  const [localQrUrl, setLocalQrUrl] = useState('');
+  const [joinError, setJoinError] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
 
   // Write & Guess inputs
   const [promptInput, setPromptInput] = useState('');
   const [guessInput, setGuessInput] = useState('');
   const [timeLeft, setTimeLeft] = useState(60);
+  const autoSubmitKeyRef = useRef('');
 
   // Drawing canvas state
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -143,6 +147,7 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
   useEffect(() => {
     if (!['write', 'draw', 'guess'].includes(activePhase)) return;
     if (mode === 'offline' && !offlinePassReady) return;
+    autoSubmitKeyRef.current = '';
     setTimeLeft(activePace);
     const id = window.setInterval(() => {
       setTimeLeft((prev) => {
@@ -394,7 +399,55 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
     : false;
 
   const inviteUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}?room=${displayRoomCode.replace('-', '')}`;
-  const qrSrc = `https://api.qrserver.com/v1/create-qr-code/?size=180x180&color=24141D&bgcolor=FFFBF5&data=${encodeURIComponent(inviteUrl)}`;
+
+  useEffect(() => {
+    const clean = displayRoomCode.replace(/[^A-Z0-9]/gi, '');
+    if (!clean) return;
+    void generateRoomQrDataUrl(clean, { dark: '#24141D', light: '#FFFBF5', width: 220 })
+      .then((url) => setLocalQrUrl(url))
+      .catch(() => {});
+  }, [displayRoomCode]);
+
+  // Auto-submit once if timer hits 0 during write, draw, or guess
+  useEffect(() => {
+    if (timeLeft !== 0) return;
+    if (!['write', 'draw', 'guess'].includes(activePhase)) return;
+    if (mode === 'offline' && !offlinePassReady) return;
+    if (isOnline && onlineAlreadySubmitted) return;
+
+    const key = `${activePhase}_${activeStepNum}_${offlinePlayerTurn}`;
+    if (autoSubmitKeyRef.current === key) return;
+    autoSubmitKeyRef.current = key;
+
+    if (activePhase === 'write') {
+      const randomFallback =
+        BROKEN_TV_STARTER_PROMPTS[Math.floor(Math.random() * BROKEN_TV_STARTER_PROMPTS.length)];
+      const val = promptInput.trim() || randomFallback;
+      if (isOnline) {
+        onSendAction?.({ type: 'broken_tv_submit', content: val });
+        setPromptInput('');
+      } else {
+        submitOfflineTurn(val);
+      }
+    } else if (activePhase === 'draw') {
+      const dataUrl = canvasRef.current?.toDataURL('image/png') || '';
+      if (dataUrl) {
+        if (isOnline) {
+          onSendAction?.({ type: 'broken_tv_submit', content: dataUrl });
+        } else {
+          submitOfflineTurn(dataUrl);
+        }
+      }
+    } else if (activePhase === 'guess') {
+      const val = guessInput.trim() || 'رسمة عجيبة ما تنشرح 😅';
+      if (isOnline) {
+        onSendAction?.({ type: 'broken_tv_submit', content: val });
+        setGuessInput('');
+      } else {
+        submitOfflineTurn(val);
+      }
+    }
+  }, [timeLeft, activePhase, activeStepNum, offlinePlayerTurn, offlinePassReady, isOnline, onlineAlreadySubmitted]);
 
   const copyInvite = () => {
     SoundFX.playClick();
@@ -569,22 +622,59 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
                   type="text"
                   maxLength={8}
                   value={joinCodeInput}
-                  onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
+                  onChange={(e) => {
+                    setJoinCodeInput(e.target.value.toUpperCase());
+                    setJoinError('');
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      const cleaned = joinCodeInput.replace(/[^A-Z0-9]/g, '');
+                      if (cleaned.length < 4) {
+                        setJoinError('أدخل رمز الغرفة (4 خانات على الأقل).');
+                        return;
+                      }
+                      if (!onJoinOnlineRoom) {
+                        setJoinError('للانضمام لغرفة أونلاين، افتح قسم الغرفة الأونلاين من الصفحة الرئيسية.');
+                        return;
+                      }
+                      SoundFX.playClick();
+                      onJoinOnlineRoom(cleaned, tempName.trim() || playerName);
+                    }
+                  }}
                   placeholder="رمز الغرفة (مثال: ABC-123)"
                   className="w-full rounded-xl border-[3px] border-[#24141D] px-4 py-3 text-base font-black bg-[#FFF8EE] text-center tracking-widest uppercase"
                 />
+                {joinError && (
+                  <p className="text-xs font-black text-rose-700 bg-rose-50 border-2 border-rose-300 rounded-xl px-3 py-2">
+                    {joinError}
+                  </p>
+                )}
                 <div className="flex gap-3">
                   <button
+                    type="button"
                     onClick={() => {
+                      const cleaned = joinCodeInput.replace(/[^A-Z0-9]/g, '');
+                      if (cleaned.length < 4) {
+                        setJoinError('أدخل رمز الغرفة (4 خانات على الأقل).');
+                        return;
+                      }
+                      if (!onJoinOnlineRoom) {
+                        setJoinError('للانضمام لغرفة أونلاين، افتح قسم الغرفة الأونلاين من الصفحة الرئيسية.');
+                        return;
+                      }
                       SoundFX.playClick();
-                      onJoinOnlineRoom?.(joinCodeInput.replace(/[^A-Z0-9]/g, ''), tempName.trim() || playerName);
+                      onJoinOnlineRoom(cleaned, tempName.trim() || playerName);
                     }}
                     className="flex-1 py-3 rounded-xl bg-[#FF6B00] text-white font-black border-[3px] border-[#24141D] shadow-[3px_4px_0px_#24141D] cursor-pointer"
                   >
                     دخول الغرفة
                   </button>
                   <button
-                    onClick={() => setHomeSubview('menu')}
+                    type="button"
+                    onClick={() => {
+                      setJoinError('');
+                      setHomeSubview('menu');
+                    }}
                     className="px-4 py-3 rounded-xl bg-white font-black border-[3px] border-[#24141D] cursor-pointer"
                   >
                     رجوع
@@ -1310,7 +1400,13 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
               </button>
             </div>
             <div className="bg-white p-4 rounded-2xl border-2 border-[#24141D] inline-block mx-auto">
-              <img src={qrSrc} alt="QR Code" width={180} height={180} />
+              {localQrUrl ? (
+                <img src={localQrUrl} alt="QR Code" width={180} height={180} />
+              ) : (
+                <div className="w-[180px] h-[180px] flex items-center justify-center text-xs font-black">
+                  جاري التوليد...
+                </div>
+              )}
             </div>
             <p className="text-xs font-bold">
               امسح الباركود بكاميرا الجوال أو انسخ الرابط للدخول الفوري لغرفة {displayRoomCode}

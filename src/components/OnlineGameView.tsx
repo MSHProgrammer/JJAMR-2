@@ -17,7 +17,7 @@ import {
   ScanLine,
   Tv,
 } from 'lucide-react';
-import { AppNotification, BarrahCategory, DubMicScene, GameConfig, JamrPlusStatus, RoomState } from '../types/jamr';
+import { AppNotification, BarrahCategory, GameConfig, JamrPlusStatus, RoomState } from '../types/jamr';
 import { getOrCreateSessionPlayerId, JamrSocketClient, SocketStatus } from '../network/socketClient';
 import { SoundFX } from '../utils/soundFx';
 import { BrokenTvEngine } from './games/BrokenTvEngine';
@@ -25,7 +25,6 @@ import { IsmHayawanEngine } from './games/IsmHayawanEngine';
 import { BarrahSalfaEngine } from './games/BarrahSalfaEngine';
 import { MafiaNoHakamEngine } from './games/MafiaNoHakamEngine';
 import { SmartDetectiveEngine } from './games/SmartDetectiveEngine';
-import { DubMicEngine } from './games/DubMicEngine';
 import { VoiceChatBar } from './voice/VoiceChatBar';
 import { RoomQrModal } from './RoomQrModal';
 import { QrScannerModal } from './QrScannerModal';
@@ -65,7 +64,6 @@ interface OnlineGameViewProps {
   onCatalogUpdated?: () => void;
   games: GameConfig[];
   barrahCategories: BarrahCategory[];
-  dubScenes?: DubMicScene[];
   onMatchStateChange?: (active: boolean) => void;
   onExit: () => void;
 }
@@ -93,7 +91,6 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
   onCatalogUpdated,
   games,
   barrahCategories,
-  dubScenes,
   onMatchStateChange,
   onExit,
 }) => {
@@ -449,27 +446,42 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
             onExit={exitMatch}
           />
         )}
-        {room.gameId === 'smart_detective' && room.detective && (
+        {room.gameId === 'smart_detective' && (
           <div className="max-w-6xl mx-auto px-3 sm:px-4 py-4">
-            <SmartDetectiveEngine
-              mode="online"
-              onBack={exitMatch}
-              onlineState={room.detective}
-              players={room.players}
-              currentPlayerId={localPlayerId}
-              isHost={room.hostId === localPlayerId}
-              onOnlineAction={(action, payload) => sendAction({ type: action, ...(payload || {}) })}
-            />
+            {room.detective ? (
+              <SmartDetectiveEngine
+                mode="online"
+                onBack={exitMatch}
+                onlineState={room.detective}
+                players={room.players}
+                currentPlayerId={localPlayerId}
+                isHost={room.hostId === localPlayerId}
+                onOnlineAction={(action, payload) => sendAction({ type: action, ...(payload || {}) })}
+              />
+            ) : (
+              <div className="rounded-3xl bg-white border-2 border-amber-200 p-8 text-center space-y-4">
+                <p className="text-sm font-black text-[#23140E]">تعذر تهيئة ملف القضية في الغرفة.</p>
+                <div className="flex items-center justify-center gap-3">
+                  {room.hostId === localPlayerId && (
+                    <button
+                      type="button"
+                      onClick={() => sendAction({ type: 'detective_next_case' })}
+                      className="px-5 py-2.5 rounded-xl bg-orange-500 text-white font-black text-xs cursor-pointer"
+                    >
+                      تهيئة القضية الآن 🔍
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={exitMatch}
+                    className="px-5 py-2.5 rounded-xl bg-[#FFF8EE] border border-amber-200 text-[#5A3E32] font-black text-xs cursor-pointer"
+                  >
+                    رجوع
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
-        )}
-        {room.gameId === 'dub_mic' && (
-          <DubMicEngine
-            room={room}
-            localPlayerId={localPlayerId}
-            dubScenes={dubScenes}
-            onSendAction={sendAction}
-            onExit={exitMatch}
-          />
         )}
 
         {/* Live WebRTC Voice Chat Dock during gameplay */}

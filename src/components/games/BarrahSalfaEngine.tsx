@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import confetti from 'canvas-confetti';
 import { motion } from 'motion/react';
 import {
@@ -54,6 +54,8 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
   const [newPlayerName, setNewPlayerName] = useState('');
   const [voteCatTurnIdx, setVoteCatTurnIdx] = useState(0);
   const [offlineCategoryVotes, setOfflineCategoryVotes] = useState<Record<string, string>>({});
+  const offlineCategoryVotesRef = useRef<Record<string, string>>({});
+  offlineCategoryVotesRef.current = offlineCategoryVotes;
   const [catVoteSecondsLeft, setCatVoteSecondsLeft] = useState(10);
 
   const [secretWord, setSecretWord] = useState('');
@@ -122,7 +124,7 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
           if (prev <= 1) {
             clearInterval(iv);
             const tally: Record<string, number> = {};
-            Object.values(offlineCategoryVotes).forEach((id) => {
+            Object.values(offlineCategoryVotesRef.current).forEach((id) => {
               tally[id] = (tally[id] || 0) + 1;
             });
             const entries = Object.entries(tally);

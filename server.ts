@@ -16,11 +16,6 @@ import type {
   BugReport,
   CheatCodeConfig,
   DataStoreSnapshot,
-  DubMicMode,
-  DubMicScene,
-  DubSceneCharacter,
-  DubTakeRecord,
-  DubVoteCategory,
   GameConfig,
   IsmFieldEvaluation,
   IsmFieldKey,
@@ -44,7 +39,6 @@ import {
   isLegacyFillerQuestion,
 } from './src/data/jamrain100Topics.ts';
 import { DEFAULT_BARRAH_CATEGORIES } from './src/data/barrahSalfaCategories.ts';
-import { DEFAULT_DUB_SCENES } from './src/data/dubMicScenes.ts';
 import { CHEAT_EFFECTS_CATALOG } from './src/data/cheatCodesCatalog.ts';
 import { checkArabicSaudiDictionary } from './src/data/arabicSaudiDictionary.ts';
 import { normalizeArabic, normalizeDigits, sanitizeText, wordStartsWithLetter } from './src/utils/arabicNormalize.ts';
@@ -54,11 +48,9 @@ import {
   applyBrokenTvReaction,
   applyBrokenTvStepSubmission,
   areAllIsmFieldsFilled,
-  computeDubMicResults,
   computeIsmScores,
   createInitialBrokenTvState,
   createInitialDetectiveState,
-  createInitialDubMicState,
   createInitialIsmState,
   finalizeBarrahCategoryVote,
   generateRoomCode,
@@ -113,18 +105,20 @@ function loadAndReconcileStore(): DataStoreSnapshot {
     }
   }
 
-  const games = reconcileById(DEFAULT_GAMES, parsed.games).map((g) => {
-    if (g.id === 'sound_mimic' && (!Array.isArray(parsed.games) || parsed.games.length === 0)) {
-      return {
-        ...g,
-        isActive: false,
-        underMaintenance: true,
-        supportsOffline: false,
-        supportsOnline: false,
-      };
-    }
-    return g;
-  });
+  const games = reconcileById(DEFAULT_GAMES, parsed.games)
+    .filter((g) => g.id !== 'dub_mic')
+    .map((g) => {
+      if (g.id === 'sound_mimic' && (!Array.isArray(parsed.games) || parsed.games.length === 0)) {
+        return {
+          ...g,
+          isActive: false,
+          underMaintenance: true,
+          supportsOffline: false,
+          supportsOnline: false,
+        };
+      }
+      return g;
+    });
 
   const cleanedSavedQuestions = Array.isArray(parsed.questions)
     ? parsed.questions.filter((q) => !isLegacyFillerQuestion(q))
@@ -139,7 +133,6 @@ function loadAndReconcileStore(): DataStoreSnapshot {
     reports: Array.isArray(parsed.reports) ? parsed.reports : [],
     mimicSounds: Array.isArray(parsed.mimicSounds) ? parsed.mimicSounds : [],
     cheatCodes: Array.isArray(parsed.cheatCodes) ? parsed.cheatCodes : [],
-    dubScenes: reconcileById(DEFAULT_DUB_SCENES, parsed.dubScenes),
     users: parsed.users && typeof parsed.users === 'object' ? parsed.users : {},
     accounts: parsed.accounts && typeof parsed.accounts === 'object' ? parsed.accounts : {},
     pendingAdminUsernames:
@@ -258,21 +251,20 @@ app.get('/api/health', (_req, res) => {
   res.json({ ok: true, rooms: rooms.size, games: dataStore.games.length, catalogVersion });
 });
 
-app.get('/api/catalog', (_req, res) => {
-  res.json({
+function getCatalogPayload() {
+  return {
     catalogVersion,
     games: dataStore.games,
     sections: dataStore.sections,
     topics: dataStore.topics,
     questionsCount: dataStore.questions.length,
     barrahCategories: dataStore.barrahCategories,
-    dubScenes: dataStore.dubScenes || DEFAULT_DUB_SCENES,
     cheatCodesCount: (dataStore.cheatCodes || []).filter((c) => c.enabled).length,
-  });
-});
+  };
+}
 
-app.get('/api/dub/scenes', (_req, res) => {
-  res.json({ scenes: dataStore.dubScenes || DEFAULT_DUB_SCENES });
+app.get('/api/catalog', (_req, res) => {
+  res.json(getCatalogPayload());
 });
 
 app.get('/api/games', (_req, res) => {
@@ -477,10 +469,12 @@ app.get('/api/barrah/categories', (_req, res) => {
   res.json({ categories: dataStore.barrahCategories });
 });
 
-app.post('/api/ism/analyze-answers', async (req, res) => {
-  const letter = sanitizeText(String(req.body?.letter || 'أ'), 4) || 'أ';
-  const playersInput = Array.isArray(req.body?.players) ? req.body.players : [];
-  const answersByPlayer = (req.body?.answersByPlayer || {}) as Record<string, IsmPlayerAnswers>;
+async function analyzeIsmAnswersOnServer(
+  body: Record<string, unknown>
+): Promise<{ status: number; json: Record<string, unknown> }> {
+  const letter = sanitizeText(String(body?.letter || 'أ'), 4) || 'أ';
+  const playersInput = Array.isArray(body?.players) ? body.players : [];
+  const answersByPlayer = (body?.answersByPlayer || {}) as Record<string, IsmPlayerAnswers>;
   const fields: IsmFieldKey[] = ['name', 'animal', 'plant', 'object', 'country'];
   const fieldLabels: Record<IsmFieldKey, string> = {
     name: 'اسم إنسان',
@@ -679,25 +673,33 @@ ${items.map((it) => `- key="${it.key}" | الفئة: ${it.category} | الكلم
     }
   }
 
-  return res.json({
-    ok: true,
-    analyzedBy: usedGemini ? 'gemini_ai' : 'saudi_arabic_index',
-    fieldScoresByPlayer,
-    roundTotalsByPlayer,
-    reasonsByPlayer,
-  });
+  return {
+    status: 200,
+    json: {
+      ok: true,
+      analyzedBy: usedGemini ? 'gemini_ai' : 'saudi_arabic_index',
+      fieldScoresByPlayer,
+      roundTotalsByPlayer,
+      reasonsByPlayer,
+    },
+  };
+}
+
+app.post('/api/ism/analyze-answers', async (req, res) => {
+  const result = await analyzeIsmAnswersOnServer((req.body || {}) as Record<string, unknown>);
+  return res.status(result.status).json(result.json);
 });
 
-app.post('/api/reports', (req, res) => {
-  const type = sanitizeText(String(req.body?.type || 'خلل تقني'), 80);
-  const gameId = sanitizeText(String(req.body?.gameId || 'general'), 80);
-  const gameTitle = sanitizeText(String(req.body?.gameTitle || 'المنصة العامة'), 120);
-  const description = sanitizeText(String(req.body?.description || ''), 1500);
-  const reporterName = sanitizeText(String(req.body?.reporterName || 'لاعب'), 80);
-  const contact = sanitizeText(String(req.body?.contact || ''), 120);
+function createReportOnServer(body: Record<string, unknown>): { status: number; json: Record<string, unknown> } {
+  const type = sanitizeText(String(body?.type || 'خلل تقني'), 80);
+  const gameId = sanitizeText(String(body?.gameId || 'general'), 80);
+  const gameTitle = sanitizeText(String(body?.gameTitle || 'المنصة العامة'), 120);
+  const description = sanitizeText(String(body?.description || ''), 1500);
+  const reporterName = sanitizeText(String(body?.reporterName || 'لاعب'), 80);
+  const contact = sanitizeText(String(body?.contact || ''), 120);
 
   if (!description || description.length < 2) {
-    return res.status(400).json({ error: 'يرجى كتابة وصف واضح للبلاغ (حرفان على الأقل).' });
+    return { status: 400, json: { error: 'يرجى كتابة وصف واضح للبلاغ (حرفان على الأقل).' } };
   }
 
   const report: BugReport = {
@@ -714,7 +716,12 @@ app.post('/api/reports', (req, res) => {
 
   dataStore.reports.unshift(report);
   persistStore(dataStore);
-  return res.status(201).json({ ok: true, report });
+  return { status: 201, json: { ok: true, report } };
+}
+
+app.post('/api/reports', (req, res) => {
+  const result = createReportOnServer((req.body || {}) as Record<string, unknown>);
+  return res.status(result.status).json(result.json);
 });
 
 // ---------------------------------------------------------------------------
@@ -729,15 +736,15 @@ app.get('/api/detective/cases', (_req, res) => {
   });
 });
 
-app.post('/api/detective/verify', (req, res) => {
-  const caseId = String(req.body?.caseId || '');
-  const accusedSuspectId = String(req.body?.accusedSuspectId || '');
-  const cluesFoundCount = Number(req.body?.cluesFoundCount || 0);
-  const usedHintTiers = Array.isArray(req.body?.usedHintTiers)
-    ? req.body.usedHintTiers.map((n: unknown) => Number(n))
+function verifyDetectiveOnServer(body: Record<string, unknown>): { status: number; json: Record<string, unknown> } {
+  const caseId = String(body?.caseId || '');
+  const accusedSuspectId = String(body?.accusedSuspectId || '');
+  const cluesFoundCount = Number(body?.cluesFoundCount || 0);
+  const usedHintTiers = Array.isArray(body?.usedHintTiers)
+    ? body.usedHintTiers.map((n: unknown) => Number(n))
     : [];
-  const wrongAccusationsBefore = Number(req.body?.wrongAccusationsBefore || 0);
-  const revealOnWrong = Boolean(req.body?.revealOnWrong);
+  const wrongAccusationsBefore = Number(body?.wrongAccusationsBefore || 0);
+  const revealOnWrong = Boolean(body?.revealOnWrong);
 
   const evalRes = evaluateAccusationSolution({
     caseId,
@@ -748,15 +755,23 @@ app.post('/api/detective/verify', (req, res) => {
   });
 
   if (!evalRes.validCase) {
-    return res.status(400).json({ error: 'ملف القضية غير موجود.' });
+    return { status: 400, json: { error: 'ملف القضية غير موجود.' } };
   }
 
-  return res.json({
-    ok: true,
-    isCorrect: evalRes.isCorrect,
-    pointsEarned: evalRes.pointsEarned,
-    solution: evalRes.isCorrect || revealOnWrong ? evalRes.solution : null,
-  });
+  return {
+    status: 200,
+    json: {
+      ok: true,
+      isCorrect: evalRes.isCorrect,
+      pointsEarned: evalRes.pointsEarned,
+      solution: evalRes.isCorrect || revealOnWrong ? evalRes.solution : null,
+    },
+  };
+}
+
+app.post('/api/detective/verify', (req, res) => {
+  const result = verifyDetectiveOnServer((req.body || {}) as Record<string, unknown>);
+  return res.status(result.status).json(result.json);
 });
 
 // ---------------------------------------------------------------------------
@@ -1061,37 +1076,41 @@ function toSafeAccount(acc: AccountRecord) {
   };
 }
 
-function resolveAccountFromReq(req: Request): AccountRecord | null {
-  const auth = req.headers.authorization || '';
-  const bearer = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
-  const token = bearer || String(req.body?.accountToken || '');
+function resolveAccountFromToken(authHeader?: string, fallbackToken?: unknown): AccountRecord | null {
+  const auth = String(authHeader || '');
+  const bearer = auth.startsWith('Bearer ') ? auth.slice(7).trim() : auth.trim();
+  const token = bearer || String(fallbackToken || '');
   const email = accountTokens.get(token);
   if (!email) return null;
   const accounts = (dataStore.accounts = dataStore.accounts || {});
   return accounts[email] || null;
 }
 
-app.post('/api/auth/register', (req, res) => {
-  const email = normalizeEmail(req.body?.email);
-  const password = String(req.body?.password || '');
-  const displayName = sanitizeText(String(req.body?.displayName || 'لاعب جَمْر'), 30) || 'لاعب جَمْر';
-  const username = normalizeUsername(req.body?.username);
-  const avatar = req.body?.avatar ? sanitizeAvatarPayload(req.body.avatar, 'char_01') : undefined;
-  const avatarBg = req.body?.avatarBg ? sanitizeText(String(req.body.avatarBg), 32) : undefined;
+function resolveAccountFromReq(req: Request): AccountRecord | null {
+  return resolveAccountFromToken(req.headers.authorization, req.body?.accountToken);
+}
+
+function registerAccountOnServer(body: Record<string, unknown>): { status: number; json: Record<string, unknown> } {
+  const email = normalizeEmail(body?.email);
+  const password = String(body?.password || '');
+  const displayName = sanitizeText(String(body?.displayName || 'لاعب جَمْر'), 30) || 'لاعب جَمْر';
+  const username = normalizeUsername(body?.username);
+  const avatar = body?.avatar ? sanitizeAvatarPayload(body.avatar, 'char_01') : undefined;
+  const avatarBg = body?.avatarBg ? sanitizeText(String(body.avatarBg), 32) : undefined;
 
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return res.status(400).json({ ok: false, error: 'أدخل بريداً إلكترونياً صحيحاً.' });
+    return { status: 400, json: { ok: false, error: 'أدخل بريداً إلكترونياً صحيحاً.' } };
   }
   if (password.length < 4 || password.length > 64) {
-    return res.status(400).json({ ok: false, error: 'كلمة السر يجب أن تكون 4 أحرف على الأقل.' });
+    return { status: 400, json: { ok: false, error: 'كلمة السر يجب أن تكون 4 أحرف على الأقل.' } };
   }
 
   const accounts = (dataStore.accounts = dataStore.accounts || {});
   if (accounts[email]) {
-    return res.status(409).json({ ok: false, error: 'هذا البريد مسجّل مسبقاً، اختر تسجيل الدخول لحسابك.' });
+    return { status: 409, json: { ok: false, error: 'هذا البريد مسجّل مسبقاً، اختر تسجيل الدخول لحسابك.' } };
   }
 
-  const clientPlus = req.body?.plus && typeof req.body.plus === 'object' ? (req.body.plus as JamrPlusStatus) : undefined;
+  const clientPlus = body?.plus && typeof body.plus === 'object' ? (body.plus as JamrPlusStatus) : undefined;
   const validClientPlus =
     clientPlus?.isActive && clientPlus.expiresAt && clientPlus.expiresAt > Date.now()
       ? clientPlus
@@ -1118,17 +1137,17 @@ app.post('/api/auth/register', (req, res) => {
 
   const token = crypto.randomBytes(28).toString('hex');
   accountTokens.set(token, email);
-  return res.json({ ok: true, token, account: toSafeAccount(account) });
-});
+  return { status: 200, json: { ok: true, token, account: toSafeAccount(account) } };
+}
 
-app.post('/api/auth/login', (req, res) => {
-  const email = normalizeEmail(req.body?.email);
-  const password = String(req.body?.password || '');
+function loginAccountOnServer(body: Record<string, unknown>): { status: number; json: Record<string, unknown> } {
+  const email = normalizeEmail(body?.email);
+  const password = String(body?.password || '');
   const accounts = (dataStore.accounts = dataStore.accounts || {});
   const account = accounts[email];
 
   if (!account || !verifyPassword(password, account.passwordHash)) {
-    return res.status(401).json({ ok: false, error: 'البريد الإلكتروني أو كلمة السر غير صحيحة.' });
+    return { status: 401, json: { ok: false, error: 'البريد الإلكتروني أو كلمة السر غير صحيحة.' } };
   }
 
   const { plus, expired } = checkAndNormalizePlus(account.plus);
@@ -1140,27 +1159,31 @@ app.post('/api/auth/login', (req, res) => {
 
   const token = crypto.randomBytes(28).toString('hex');
   accountTokens.set(token, email);
-  return res.json({ ok: true, token, account: toSafeAccount(account), plusExpired: expired });
-});
+  return { status: 200, json: { ok: true, token, account: toSafeAccount(account), plusExpired: expired } };
+}
 
-app.get('/api/auth/me', (req, res) => {
-  const account = resolveAccountFromReq(req);
+function getAccountMeOnServer(account: AccountRecord | null): { status: number; json: Record<string, unknown> } {
   if (!account) {
-    return res.status(401).json({ ok: false, error: 'غير مسجّل دخول.' });
+    return { status: 401, json: { ok: false, error: 'غير مسجّل دخول.' } };
   }
-  return res.json({ ok: true, account: toSafeAccount(account) });
-});
+  return { status: 200, json: { ok: true, account: toSafeAccount(account) } };
+}
 
-app.post('/api/plus/checkout', (req, res) => {
-  const account = resolveAccountFromReq(req);
+function checkoutPlusOnServer(
+  account: AccountRecord | null,
+  body: Record<string, unknown>
+): { status: number; json: Record<string, unknown> } {
   if (!account) {
-    return res.status(401).json({
-      ok: false,
-      error: 'يرجى تسجيل الدخول بالإيميل وكلمة السر قبل إتمام الدفع لحفظ اشتراكك لمدة سنة.',
-    });
+    return {
+      status: 401,
+      json: {
+        ok: false,
+        error: 'يرجى تسجيل الدخول بالإيميل وكلمة السر قبل إتمام الدفع لحفظ اشتراكك لمدة سنة.',
+      },
+    };
   }
 
-  const paymentMethod = sanitizeText(String(req.body?.paymentMethod || ''), 32);
+  const paymentMethod = sanitizeText(String(body?.paymentMethod || ''), 32);
   const allowedMethods = new Set([
     'mada',
     'apple_pay',
@@ -1174,11 +1197,11 @@ app.post('/api/plus/checkout', (req, res) => {
     'tamara',
   ]);
   if (!allowedMethods.has(paymentMethod)) {
-    return res.status(400).json({ ok: false, error: 'يرجى اختيار طريقة دفع معتمدة.' });
+    return { status: 400, json: { ok: false, error: 'يرجى اختيار طريقة دفع معتمدة.' } };
   }
 
   const now = Date.now();
-  const prevGlow = account.plus?.glow || (req.body?.glow as PlusGlowConfig | undefined) || defaultGlowConfig();
+  const prevGlow = account.plus?.glow || (body?.glow as PlusGlowConfig | undefined) || defaultGlowConfig();
   const plus: JamrPlusStatus = {
     isActive: true,
     startedAt: now,
@@ -1198,8 +1221,8 @@ app.post('/api/plus/checkout', (req, res) => {
   };
 
   account.plus = plus;
-  if (req.body?.username) {
-    account.username = normalizeUsername(req.body.username) || account.username;
+  if (body?.username) {
+    account.username = normalizeUsername(body.username) || account.username;
   }
   if (account.username && dataStore.users?.[account.username]) {
     dataStore.users[account.username].isPlus = true;
@@ -1208,17 +1231,19 @@ app.post('/api/plus/checkout', (req, res) => {
   }
   persistStore(dataStore);
 
-  return res.json({
-    ok: true,
-    plus,
-    account: toSafeAccount(account),
-    message: 'تم تفعيل اشتراك جَمْر بلس بنجاح لمدة سنة كاملة (ريالان سعوديان)! 👑🔥',
-  });
-});
+  return {
+    status: 200,
+    json: {
+      ok: true,
+      plus,
+      account: toSafeAccount(account),
+      message: 'تم تفعيل اشتراك جَمْر بلس بنجاح لمدة سنة كاملة (ريالان سعوديان)! 👑🔥',
+    },
+  };
+}
 
-app.post('/api/plus/free-unlock', (req, res) => {
+function freeUnlockPlusOnServer(account: AccountRecord | null): { status: number; json: Record<string, unknown> } {
   const now = Date.now();
-  const account = resolveAccountFromReq(req);
   const plus: JamrPlusStatus = {
     isActive: true,
     startedAt: now,
@@ -1247,18 +1272,20 @@ app.post('/api/plus/free-unlock', (req, res) => {
     persistStore(dataStore);
   }
 
-  return res.json({ ok: true, plus });
-});
+  return { status: 200, json: { ok: true, plus } };
+}
 
-app.post('/api/plus/customize', (req, res) => {
-  const account = resolveAccountFromReq(req);
-  const glow = req.body?.glow && typeof req.body.glow === 'object' ? (req.body.glow as PlusGlowConfig) : undefined;
-  const profileTitle = req.body?.profileTitle !== undefined ? sanitizeText(String(req.body.profileTitle), 40) : undefined;
-  const avatarFrame = req.body?.avatarFrame ? sanitizeText(String(req.body.avatarFrame), 24) : undefined;
-  const avatarAnimation = req.body?.avatarAnimation !== undefined ? sanitizeText(String(req.body.avatarAnimation), 48) : undefined;
-  const reactionStyle = req.body?.reactionStyle ? sanitizeText(String(req.body.reactionStyle), 20) : undefined;
-  const soundPack = req.body?.soundPack ? sanitizeText(String(req.body.soundPack), 20) : undefined;
-  const heroParticles = typeof req.body?.heroParticles === 'boolean' ? req.body.heroParticles : undefined;
+function customizePlusOnServer(
+  account: AccountRecord | null,
+  body: Record<string, unknown>
+): { status: number; json: Record<string, unknown> } {
+  const glow = body?.glow && typeof body.glow === 'object' ? (body.glow as PlusGlowConfig) : undefined;
+  const profileTitle = body?.profileTitle !== undefined ? sanitizeText(String(body.profileTitle), 40) : undefined;
+  const avatarFrame = body?.avatarFrame ? sanitizeText(String(body.avatarFrame), 24) : undefined;
+  const avatarAnimation = body?.avatarAnimation !== undefined ? sanitizeText(String(body.avatarAnimation), 48) : undefined;
+  const reactionStyle = body?.reactionStyle ? sanitizeText(String(body.reactionStyle), 20) : undefined;
+  const soundPack = body?.soundPack ? sanitizeText(String(body.soundPack), 20) : undefined;
+  const heroParticles = typeof body?.heroParticles === 'boolean' ? body.heroParticles : undefined;
 
   if (account && account.plus?.isActive) {
     account.plus = {
@@ -1279,7 +1306,37 @@ app.post('/api/plus/customize', (req, res) => {
     }
     persistStore(dataStore);
   }
-  return res.json({ ok: true, plus: account?.plus || null });
+  return { status: 200, json: { ok: true, plus: account?.plus || null } };
+}
+
+app.post('/api/auth/register', (req, res) => {
+  const result = registerAccountOnServer((req.body || {}) as Record<string, unknown>);
+  return res.status(result.status).json(result.json);
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const result = loginAccountOnServer((req.body || {}) as Record<string, unknown>);
+  return res.status(result.status).json(result.json);
+});
+
+app.get('/api/auth/me', (req, res) => {
+  const result = getAccountMeOnServer(resolveAccountFromReq(req));
+  return res.status(result.status).json(result.json);
+});
+
+app.post('/api/plus/checkout', (req, res) => {
+  const result = checkoutPlusOnServer(resolveAccountFromReq(req), (req.body || {}) as Record<string, unknown>);
+  return res.status(result.status).json(result.json);
+});
+
+app.post('/api/plus/free-unlock', (req, res) => {
+  const result = freeUnlockPlusOnServer(resolveAccountFromReq(req));
+  return res.status(result.status).json(result.json);
+});
+
+app.post('/api/plus/customize', (req, res) => {
+  const result = customizePlusOnServer(resolveAccountFromReq(req), (req.body || {}) as Record<string, unknown>);
+  return res.status(result.status).json(result.json);
 });
 
 // ---------------------------------------------------------------------------
@@ -1298,8 +1355,7 @@ function broadcastTvSession(tvCode: string) {
   });
 }
 
-app.post('/api/tv/create', (req, res) => {
-  const account = resolveAccountFromReq(req);
+function createTvSessionOnServer(account: AccountRecord | null): { status: number; json: Record<string, unknown> } {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   let tvCode = 'TV';
   for (let i = 0; i < 4; i++) {
@@ -1321,66 +1377,94 @@ app.post('/api/tv/create', (req, res) => {
     updatedAt: now,
   };
   tvSessions.set(tvCode, session);
-  return res.json({ ok: true, session });
+  return { status: 200, json: { ok: true, session } };
+}
+
+function getTvStatusOnServer(rawTvCode: unknown): { status: number; json: Record<string, unknown> } {
+  const tvCode = String(rawTvCode || '').trim().toUpperCase();
+  const session = tvSessions.get(tvCode);
+  if (!session) {
+    return { status: 404, json: { ok: false, error: 'جلسة الشاشة غير موجودة أو انتهت.' } };
+  }
+  const activeRoom = session.roomCode && session.castingActive ? rooms.get(session.roomCode) : undefined;
+  return {
+    status: 200,
+    json: {
+      ok: true,
+      session,
+      room: activeRoom ? sanitizeRoomForClient(activeRoom) : null,
+    },
+  };
+}
+
+function pairTvSessionOnServer(
+  account: AccountRecord | null,
+  body: Record<string, unknown>
+): { status: number; json: Record<string, unknown> } {
+  const tvCode = String(body?.tvCode || '').trim().toUpperCase();
+  const session = tvSessions.get(tvCode);
+  if (!session) {
+    return { status: 404, json: { ok: false, error: 'كود شاشة التلفاز غير صالح.' } };
+  }
+  const roomCode = body?.roomCode ? String(body.roomCode).trim().toUpperCase() : session.roomCode;
+  session.accountEmail = account?.email || (body?.email ? normalizeEmail(body.email) : session.accountEmail);
+  session.username = normalizeUsername(body?.username) || account?.username || session.username;
+  session.displayName = sanitizeText(String(body?.displayName || account?.displayName || ''), 30) || session.displayName;
+  session.roomCode = roomCode || null;
+  if (body?.startCast !== undefined) {
+    session.castingActive = Boolean(body.startCast) && Boolean(session.roomCode);
+  }
+  session.updatedAt = Date.now();
+  tvSessions.set(tvCode, session);
+  broadcastTvSession(tvCode);
+  return { status: 200, json: { ok: true, session } };
+}
+
+function castTvSessionOnServer(body: Record<string, unknown>): { status: number; json: Record<string, unknown> } {
+  const tvCode = String(body?.tvCode || '').trim().toUpperCase();
+  const session = tvSessions.get(tvCode);
+  if (!session) {
+    return { status: 404, json: { ok: false, error: 'لم يتم العثور على جلسة الشاشة.' } };
+  }
+  const roomCode = body?.roomCode ? String(body.roomCode).trim().toUpperCase() : session.roomCode;
+  const active = Boolean(body?.active);
+  session.roomCode = roomCode || null;
+  session.castingActive = active && Boolean(session.roomCode);
+  if (body?.displayName) {
+    session.displayName = sanitizeText(String(body.displayName), 30);
+  }
+  session.updatedAt = Date.now();
+  tvSessions.set(tvCode, session);
+  broadcastTvSession(tvCode);
+  const activeRoom = session.roomCode && session.castingActive ? rooms.get(session.roomCode) : undefined;
+  return {
+    status: 200,
+    json: {
+      ok: true,
+      session,
+      room: activeRoom ? sanitizeRoomForClient(activeRoom) : null,
+    },
+  };
+}
+
+app.post('/api/tv/create', (req, res) => {
+  const result = createTvSessionOnServer(resolveAccountFromReq(req));
+  return res.status(result.status).json(result.json);
 });
 
 app.get('/api/tv/status/:tvCode', (req, res) => {
-  const tvCode = String(req.params.tvCode || '').trim().toUpperCase();
-  const session = tvSessions.get(tvCode);
-  if (!session) {
-    return res.status(404).json({ ok: false, error: 'جلسة الشاشة غير موجودة أو انتهت.' });
-  }
-  const activeRoom = session.roomCode && session.castingActive ? rooms.get(session.roomCode) : undefined;
-  return res.json({
-    ok: true,
-    session,
-    room: activeRoom ? sanitizeRoomForClient(activeRoom) : null,
-  });
+  const result = getTvStatusOnServer(req.params.tvCode);
+  return res.status(result.status).json(result.json);
 });
 
 app.post('/api/tv/pair', (req, res) => {
-  const tvCode = String(req.body?.tvCode || '').trim().toUpperCase();
-  const session = tvSessions.get(tvCode);
-  if (!session) {
-    return res.status(404).json({ ok: false, error: 'كود شاشة التلفاز غير صالح.' });
-  }
-  const account = resolveAccountFromReq(req);
-  const roomCode = req.body?.roomCode ? String(req.body.roomCode).trim().toUpperCase() : session.roomCode;
-  session.accountEmail = account?.email || (req.body?.email ? normalizeEmail(req.body.email) : session.accountEmail);
-  session.username = normalizeUsername(req.body?.username) || account?.username || session.username;
-  session.displayName = sanitizeText(String(req.body?.displayName || account?.displayName || ''), 30) || session.displayName;
-  session.roomCode = roomCode || null;
-  if (req.body?.startCast !== undefined) {
-    session.castingActive = Boolean(req.body.startCast) && Boolean(session.roomCode);
-  }
-  session.updatedAt = Date.now();
-  tvSessions.set(tvCode, session);
-  broadcastTvSession(tvCode);
-  return res.json({ ok: true, session });
+  const result = pairTvSessionOnServer(resolveAccountFromReq(req), (req.body || {}) as Record<string, unknown>);
+  return res.status(result.status).json(result.json);
 });
 
 app.post('/api/tv/cast', (req, res) => {
-  const tvCode = String(req.body?.tvCode || '').trim().toUpperCase();
-  const session = tvSessions.get(tvCode);
-  if (!session) {
-    return res.status(404).json({ ok: false, error: 'لم يتم العثور على جلسة الشاشة.' });
-  }
-  const roomCode = req.body?.roomCode ? String(req.body.roomCode).trim().toUpperCase() : session.roomCode;
-  const active = Boolean(req.body?.active);
-  session.roomCode = roomCode || null;
-  session.castingActive = active && Boolean(session.roomCode);
-  if (req.body?.displayName) {
-    session.displayName = sanitizeText(String(req.body.displayName), 30);
-  }
-  session.updatedAt = Date.now();
-  tvSessions.set(tvCode, session);
-  broadcastTvSession(tvCode);
-  const activeRoom = session.roomCode && session.castingActive ? rooms.get(session.roomCode) : undefined;
-  return res.json({
-    ok: true,
-    session,
-    room: activeRoom ? sanitizeRoomForClient(activeRoom) : null,
-  });
+  const result = castTvSessionOnServer((req.body || {}) as Record<string, unknown>);
+  return res.status(result.status).json(result.json);
 });
 
 // ---------------------------------------------------------------------------
@@ -1417,12 +1501,11 @@ function applySnapshotPayload(mode: 'merge' | 'replace', payload: Partial<DataSt
       sections: Array.isArray(payload.sections) ? payload.sections : dataStore.sections,
       topics: Array.isArray(payload.topics) ? payload.topics : dataStore.topics,
       questions: Array.isArray(payload.questions) ? payload.questions : dataStore.questions,
-      games: Array.isArray(payload.games) ? payload.games : dataStore.games,
+      games: (Array.isArray(payload.games) ? payload.games : dataStore.games).filter((g) => g.id !== 'dub_mic'),
       barrahCategories: Array.isArray(payload.barrahCategories) ? payload.barrahCategories : dataStore.barrahCategories,
       reports: Array.isArray(payload.reports) ? payload.reports : dataStore.reports,
       mimicSounds: Array.isArray(payload.mimicSounds) ? payload.mimicSounds : dataStore.mimicSounds,
       cheatCodes: Array.isArray(payload.cheatCodes) ? payload.cheatCodes : dataStore.cheatCodes,
-      dubScenes: Array.isArray(payload.dubScenes) ? payload.dubScenes : dataStore.dubScenes,
       reservedUsernames: Array.isArray(payload.reservedUsernames) ? payload.reservedUsernames : dataStore.reservedUsernames,
       users: payload.users && typeof payload.users === 'object' ? payload.users : dataStore.users,
       pendingAdminUsernames:
@@ -1436,14 +1519,13 @@ function applySnapshotPayload(mode: 'merge' | 'replace', payload: Partial<DataSt
       sections: payload.sections ? reconcileById(dataStore.sections, payload.sections) : dataStore.sections,
       topics: payload.topics ? reconcileById(dataStore.topics, payload.topics) : dataStore.topics,
       questions: payload.questions ? reconcileById(dataStore.questions, payload.questions) : dataStore.questions,
-      games: payload.games ? reconcileById(dataStore.games, payload.games) : dataStore.games,
+      games: (payload.games ? reconcileById(dataStore.games, payload.games) : dataStore.games).filter((g) => g.id !== 'dub_mic'),
       barrahCategories: payload.barrahCategories
         ? reconcileById(dataStore.barrahCategories, payload.barrahCategories)
         : dataStore.barrahCategories,
       reports: payload.reports ? reconcileById(dataStore.reports, payload.reports) : dataStore.reports,
       mimicSounds: payload.mimicSounds ? reconcileById(dataStore.mimicSounds, payload.mimicSounds) : dataStore.mimicSounds,
       cheatCodes: payload.cheatCodes ? reconcileById(dataStore.cheatCodes || [], payload.cheatCodes) : dataStore.cheatCodes,
-      dubScenes: payload.dubScenes ? reconcileById(dataStore.dubScenes || [], payload.dubScenes) : dataStore.dubScenes,
       reservedUsernames: payload.reservedUsernames
         ? reconcileById(dataStore.reservedUsernames || [], payload.reservedUsernames)
         : dataStore.reservedUsernames,
@@ -2607,85 +2689,6 @@ app.delete('/api/admin/cheats/:id', requireAdmin, (req, res) => {
   return res.json({ ok: true });
 });
 
-// Dub Mic Cartoon Scenes CRUD
-app.post('/api/admin/dub-scenes', requireAdmin, (req, res) => {
-  const title = sanitizeText(String(req.body?.title || ''), 120);
-  const workTitle = sanitizeText(String(req.body?.workTitle || 'كرتون كلاسيكي'), 140);
-  const videoUrl = String(req.body?.videoUrl || '').trim();
-  if (!title || !videoUrl) {
-    return res.status(400).json({ error: 'عنوان المشهد ورابط الفيديو مطلوبان.' });
-  }
-  const clipStartSec = Math.max(0, Number(req.body?.clipStartSec) || 0);
-  const clipEndSec = Math.max(clipStartSec + 5, Number(req.body?.clipEndSec) || clipStartSec + 20);
-  const durationSec = Math.max(5, clipEndSec - clipStartSec);
-  const charsInput = Array.isArray(req.body?.characters) ? req.body.characters : [];
-  const characters: DubSceneCharacter[] = charsInput.length > 0
-    ? charsInput.map((c: Partial<DubSceneCharacter>, i: number) => ({
-        id: c.id || `c${i + 1}`,
-        name: sanitizeText(String(c.name || `الشخصية ${i + 1}`), 40),
-        originalName: sanitizeText(String(c.originalName || `Character ${i + 1}`), 40),
-        roleColor: String(c.roleColor || (i % 2 === 0 ? '#F97316' : '#0EA5E9')),
-        cueStartSec: Number(c.cueStartSec ?? (i === 0 ? 0 : Math.floor(durationSec / 2))),
-        cueEndSec: Number(c.cueEndSec ?? (i === 0 ? Math.floor(durationSec / 2) : durationSec)),
-        englishHint: c.englishHint ? sanitizeText(String(c.englishHint), 120) : undefined,
-      }))
-    : [
-        { id: 'c1', name: 'الشخصية الأولى', originalName: 'Lead 1', roleColor: '#F97316', cueStartSec: 0, cueEndSec: Math.floor(durationSec / 2) },
-        { id: 'c2', name: 'الشخصية الثانية', originalName: 'Lead 2', roleColor: '#0EA5E9', cueStartSec: Math.floor(durationSec / 2), cueEndSec: durationSec },
-      ];
-
-  const scene: DubMicScene = {
-    id: `dub_${Date.now().toString(36)}`,
-    title,
-    workTitle,
-    category: sanitizeText(String(req.body?.category || 'كوميديا'), 50),
-    durationSec,
-    clipStartSec,
-    clipEndSec,
-    videoUrl,
-    thumbnailUrl: req.body?.thumbnailUrl ? String(req.body.thumbnailUrl).trim() : undefined,
-    description: sanitizeText(String(req.body?.description || 'مشهد كرتوني مضحك جاهز للدوبلاج العربي'), 280),
-    characters,
-    isCustom: true,
-  };
-  dataStore.dubScenes = [scene, ...(dataStore.dubScenes || [])];
-  persistStore(dataStore);
-  broadcastCatalogUpdate();
-  return res.status(201).json({ scene });
-});
-
-app.put('/api/admin/dub-scenes/:id', requireAdmin, (req, res) => {
-  const scenes = dataStore.dubScenes || [];
-  const idx = scenes.findIndex((s) => s.id === req.params.id);
-  if (idx === -1) return res.status(404).json({ error: 'المشهد غير موجود.' });
-  const prev = scenes[idx];
-  const clipStartSec = req.body?.clipStartSec !== undefined ? Math.max(0, Number(req.body.clipStartSec)) : prev.clipStartSec;
-  const clipEndSec = req.body?.clipEndSec !== undefined ? Math.max(clipStartSec + 5, Number(req.body.clipEndSec)) : prev.clipEndSec;
-  scenes[idx] = {
-    ...prev,
-    title: req.body?.title ? sanitizeText(String(req.body.title), 120) : prev.title,
-    workTitle: req.body?.workTitle ? sanitizeText(String(req.body.workTitle), 140) : prev.workTitle,
-    category: req.body?.category ? sanitizeText(String(req.body.category), 50) : prev.category,
-    videoUrl: req.body?.videoUrl ? String(req.body.videoUrl).trim() : prev.videoUrl,
-    thumbnailUrl: req.body?.thumbnailUrl !== undefined ? (String(req.body.thumbnailUrl).trim() || undefined) : prev.thumbnailUrl,
-    description: req.body?.description !== undefined ? sanitizeText(String(req.body.description), 280) : prev.description,
-    clipStartSec,
-    clipEndSec,
-    durationSec: Math.max(5, clipEndSec - clipStartSec),
-  };
-  dataStore.dubScenes = scenes;
-  persistStore(dataStore);
-  broadcastCatalogUpdate();
-  return res.json({ scene: scenes[idx] });
-});
-
-app.delete('/api/admin/dub-scenes/:id', requireAdmin, (req, res) => {
-  dataStore.dubScenes = (dataStore.dubScenes || []).filter((s) => s.id !== req.params.id);
-  persistStore(dataStore);
-  broadcastCatalogUpdate();
-  return res.json({ ok: true });
-});
-
 // Bug Reports Admin
 app.get('/api/admin/reports', requireAdmin, (_req, res) => {
   res.json({ reports: dataStore.reports });
@@ -2877,28 +2880,6 @@ function pushRoomChatNotifications(room: RoomState, sender: Player, text: string
       read: false,
       createdAt: Date.now(),
     });
-  }
-}
-
-function awardDubXpAndAchievements(room: RoomState, nextDub: NonNullable<RoomState['dubMic']>) {
-  const users = dataStore.users || {};
-  let changed = false;
-  for (const p of room.players) {
-    const rec = Object.values(users).find((u) => u.playerId === p.id);
-    if (!rec) continue;
-    const pts = nextDub.scoresDelta?.[p.id] || 0;
-    rec.dubXp = (rec.dubXp || 0) + Math.max(10, pts);
-    const award = nextDub.roundAwards?.find((a) => a.playerId === p.id);
-    if (award?.title) {
-      rec.dubTitles = Array.from(new Set([award.title, ...(rec.dubTitles || [])])).slice(0, 12);
-    }
-    if (award?.achievement) {
-      rec.dubAchievements = Array.from(new Set([award.achievement, ...(rec.dubAchievements || [])])).slice(0, 12);
-    }
-    changed = true;
-  }
-  if (changed) {
-    persistStore(dataStore);
   }
 }
 
@@ -3196,7 +3177,6 @@ function applyRoomActionOnServer(
         barrah: undefined,
         mafia: undefined,
         detective: undefined,
-        dubMic: undefined,
         messages: appendSystemChat(room, `تم تغيير اللعبة إلى: ${target?.title || newGameId}`),
       };
       break;
@@ -3275,7 +3255,6 @@ function applyRoomActionOnServer(
         barrah: undefined,
         mafia: undefined,
         detective: undefined,
-        dubMic: undefined,
       };
       break;
     }
@@ -3307,18 +3286,6 @@ function applyRoomActionOnServer(
           status: 'playing',
           selectedCaseId: caseId,
           detective: createInitialDetectiveState(caseId),
-        };
-      } else if (room.gameId === 'dub_mic') {
-        const mode = (['live_dub', 'habd_dub', 'group_acting', 'pvp'].includes(String(data.dubMode))
-          ? String(data.dubMode)
-          : 'live_dub') as DubMicMode;
-        const scenesPool = dataStore.dubScenes && dataStore.dubScenes.length > 0 ? dataStore.dubScenes : DEFAULT_DUB_SCENES;
-        const sceneId = String(data.selectedSceneId || scenesPool[0]?.id || '');
-        room = {
-          ...room,
-          status: 'playing',
-          dubMic: createInitialDubMicState(room.players, scenesPool, sceneId, mode),
-          messages: appendSystemChat(room, 'انطلقت جولة «مايك الدوبلاج»! استعدوا للهبد بالعربي 🎙️🎬'),
         };
       }
       break;
@@ -3902,327 +3869,6 @@ function applyRoomActionOnServer(
       }
       break;
     }
-    case 'dub_set_config': {
-      if (room.dubMic && pid === room.hostId) {
-        const scenesPool = dataStore.dubScenes && dataStore.dubScenes.length > 0 ? dataStore.dubScenes : DEFAULT_DUB_SCENES;
-        const nextMode = (['live_dub', 'habd_dub', 'group_acting', 'pvp'].includes(String(data.mode))
-          ? String(data.mode)
-          : room.dubMic.mode) as DubMicMode;
-        const nextSceneId = String(data.sceneId || room.dubMic.sceneId);
-        const scene = scenesPool.find((s) => s.id === nextSceneId) || scenesPool[0];
-        const activePlayers = room.players.filter((p) => !p.isJudge);
-        const nextAssignments: Record<string, string> = {};
-        if (scene) {
-          scene.characters.forEach((c, idx) => {
-            const existing = room.dubMic!.assignments[c.id];
-            nextAssignments[c.id] =
-              existing && activePlayers.some((p) => p.id === existing)
-                ? existing
-                : activePlayers[idx % Math.max(1, activePlayers.length)]?.id || '';
-          });
-        }
-        room = {
-          ...room,
-          dubMic: {
-            ...room.dubMic,
-            mode: nextMode,
-            sceneId: scene?.id || nextSceneId,
-            assignments: nextAssignments,
-          },
-        };
-      }
-      break;
-    }
-    case 'dub_pick_character': {
-      if (room.dubMic) {
-        const charId = String(data.characterId || '');
-        const targetPlayerId = pid === room.hostId && data.targetPlayerId ? String(data.targetPlayerId) : pid;
-        if (charId) {
-          room = {
-            ...room,
-            dubMic: {
-              ...room.dubMic,
-              assignments: {
-                ...room.dubMic.assignments,
-                [charId]: targetPlayerId,
-              },
-            },
-          };
-        }
-      }
-      break;
-    }
-    case 'dub_start_watch': {
-      if (room.dubMic && pid === room.hostId) {
-        const scenesPool = dataStore.dubScenes && dataStore.dubScenes.length > 0 ? dataStore.dubScenes : DEFAULT_DUB_SCENES;
-        const scene = scenesPool.find((s) => s.id === room.dubMic!.sceneId) || scenesPool[0];
-        const clipLen = Math.max(8, (scene?.clipEndSec || 20) - (scene?.clipStartSec || 0));
-        room = {
-          ...room,
-          dubMic: {
-            ...room.dubMic,
-            phase: 'watch_original',
-            readyPlayerIds: [],
-            phaseDeadline: Date.now() + (clipLen + 5) * 1000,
-          },
-        };
-      }
-      break;
-    }
-    case 'dub_skip_watch': {
-      if (room.dubMic && pid === room.hostId) {
-        const dm = room.dubMic;
-        const nextPhase = dm.mode === 'habd_dub' || dm.mode === 'group_acting' ? 'write_script' : 'performing';
-        const activePlayers = room.players.filter((p) => !p.isJudge);
-        room = {
-          ...room,
-          dubMic: {
-            ...dm,
-            phase: nextPhase,
-            readyPlayerIds: [],
-            activePerformerId: dm.performerQueue[0] || activePlayers[0]?.id || null,
-            phaseDeadline: nextPhase === 'write_script' ? Date.now() + 45_000 : Date.now() + 35_000,
-          },
-        };
-      }
-      break;
-    }
-    case 'dub_submit_script': {
-      if (room.dubMic) {
-        const script = sanitizeText(String(data.script || ''), 360);
-        const readyIds = room.dubMic.readyPlayerIds.includes(pid)
-          ? room.dubMic.readyPlayerIds
-          : [...room.dubMic.readyPlayerIds, pid];
-        room = {
-          ...room,
-          dubMic: {
-            ...room.dubMic,
-            scriptsByPlayer: {
-              ...room.dubMic.scriptsByPlayer,
-              [pid]: script,
-            },
-            readyPlayerIds: readyIds,
-          },
-        };
-      }
-      break;
-    }
-    case 'dub_set_ready': {
-      if (room.dubMic) {
-        const dm = room.dubMic;
-        const activePlayers = room.players.filter((p) => !p.isJudge);
-        const readyIds = dm.readyPlayerIds.includes(pid)
-          ? dm.readyPlayerIds
-          : [...dm.readyPlayerIds, pid];
-        if (dm.phase === 'watch_original' && readyIds.length >= activePlayers.length) {
-          const nextPhase = dm.mode === 'habd_dub' || dm.mode === 'group_acting' ? 'write_script' : 'performing';
-          room = {
-            ...room,
-            dubMic: {
-              ...dm,
-              phase: nextPhase,
-              readyPlayerIds: [],
-              activePerformerId: dm.performerQueue[0] || activePlayers[0]?.id || null,
-              phaseDeadline: nextPhase === 'write_script' ? Date.now() + 45_000 : Date.now() + 35_000,
-            },
-          };
-        } else if (dm.phase === 'write_script' && readyIds.length >= activePlayers.length) {
-          room = {
-            ...room,
-            dubMic: {
-              ...dm,
-              phase: 'performing',
-              readyPlayerIds: [],
-              activePerformerId: dm.performerQueue[0] || activePlayers[0]?.id || null,
-              phaseDeadline: Date.now() + 35_000,
-            },
-          };
-        } else {
-          room = {
-            ...room,
-            dubMic: {
-              ...dm,
-              readyPlayerIds: readyIds,
-            },
-          };
-        }
-      }
-      break;
-    }
-    case 'dub_set_active_performer': {
-      if (room.dubMic && pid === room.hostId) {
-        const targetId = String(data.performerId || '');
-        if (targetId) {
-          room = {
-            ...room,
-            dubMic: {
-              ...room.dubMic,
-              phase: 'performing',
-              activePerformerId: targetId,
-              phaseDeadline: Date.now() + 35_000,
-            },
-          };
-        }
-      }
-      break;
-    }
-    case 'dub_submit_take': {
-      if (room.dubMic) {
-        const dm = room.dubMic;
-        const player = room.players.find((p) => p.id === pid);
-        if (player) {
-          const charId = Object.entries(dm.assignments).find(([, assignee]) => assignee === pid)?.[0];
-          const scenesPool = dataStore.dubScenes && dataStore.dubScenes.length > 0 ? dataStore.dubScenes : DEFAULT_DUB_SCENES;
-          const scene = scenesPool.find((s) => s.id === dm.sceneId);
-          const charName = scene?.characters.find((c) => c.id === charId)?.name;
-          const newTake: DubTakeRecord = {
-            id: `take_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
-            playerId: pid,
-            playerName: player.name,
-            playerAvatar: player.avatar,
-            playerAvatarBg: player.avatarBg,
-            characterId: charId,
-            characterName: charName,
-            scriptText: sanitizeText(String(data.scriptText || dm.scriptsByPlayer[pid] || ''), 360),
-            audioDataUrl:
-              typeof data.audioDataUrl === 'string' && data.audioDataUrl.startsWith('data:audio/')
-                ? data.audioDataUrl
-                : undefined,
-            durationSec: Math.max(1, Math.min(45, Number(data.durationSec) || 8)),
-            createdAt: Date.now(),
-          };
-          const filtered = dm.takes.filter((t) => t.playerId !== pid);
-          const nextIdx = dm.performerQueue.indexOf(pid) + 1;
-          const nextPerformer =
-            nextIdx > 0 && nextIdx < dm.performerQueue.length
-              ? dm.performerQueue[nextIdx]
-              : dm.activePerformerId;
-          room = {
-            ...room,
-            dubMic: {
-              ...dm,
-              takes: [...filtered, newTake],
-              activePerformerId: nextPerformer,
-            },
-          };
-        }
-      }
-      break;
-    }
-    case 'dub_go_ruined_it': {
-      if (room.dubMic && pid === room.hostId) {
-        room = {
-          ...room,
-          dubMic: {
-            ...room.dubMic,
-            phase: 'ruined_it',
-            replayMode: 'dubbed',
-            replaySyncAt: Date.now() + 800,
-          },
-        };
-      }
-      break;
-    }
-    case 'dub_set_replay': {
-      if (room.dubMic && pid === room.hostId) {
-        const modeVal = data.replayMode === 'original' ? 'original' : 'dubbed';
-        room = {
-          ...room,
-          dubMic: {
-            ...room.dubMic,
-            replayMode: modeVal,
-            replaySyncAt: Date.now() + 500,
-          },
-        };
-      }
-      break;
-    }
-    case 'dub_go_voting': {
-      if (room.dubMic && pid === room.hostId) {
-        room = {
-          ...room,
-          dubMic: {
-            ...room.dubMic,
-            phase: 'voting',
-            votes: {},
-            phaseDeadline: Date.now() + 30_000,
-          },
-        };
-      }
-      break;
-    }
-    case 'dub_cast_vote': {
-      if (room.dubMic && room.dubMic.phase === 'voting') {
-        const dm = room.dubMic;
-        const incomingVotes = (data.votes || {}) as Partial<Record<DubVoteCategory, string>>;
-        const sanitized: Partial<Record<DubVoteCategory, string>> = {};
-        (['funniest', 'best_voice', 'weirdest_dialogue', 'best_acting', 'best_lipsync'] as DubVoteCategory[]).forEach(
-          (cat) => {
-            const target = incomingVotes[cat];
-            if (typeof target === 'string' && target && target !== pid) {
-              sanitized[cat] = target;
-            }
-          }
-        );
-        if (Object.keys(sanitized).length === 0) {
-          return { room, error: 'لا يمكنك التصويت لنفسك! اختر لاعباً آخر في تصنيف واحد على الأقل.' };
-        }
-        const nextVotes = {
-          ...dm.votes,
-          [pid]: sanitized,
-        };
-        const activePlayers = room.players.filter((p) => !p.isJudge && p.connected);
-        const needed = Math.max(1, activePlayers.length || room.players.length);
-        if (Object.keys(nextVotes).length >= needed) {
-          const nextDub = computeDubMicResults({ ...dm, votes: nextVotes }, room.players);
-          room = {
-            ...room,
-            players: room.players.map((p) => ({
-              ...p,
-              score: p.score + (nextDub.scoresDelta?.[p.id] || 0),
-            })),
-            dubMic: nextDub,
-          };
-          awardDubXpAndAchievements(room, nextDub);
-        } else {
-          room = {
-            ...room,
-            dubMic: {
-              ...dm,
-              votes: nextVotes,
-            },
-          };
-        }
-      }
-      break;
-    }
-    case 'dub_finalize_results': {
-      if (room.dubMic && pid === room.hostId && room.dubMic.phase !== 'results') {
-        const nextDub = computeDubMicResults(room.dubMic, room.players);
-        room = {
-          ...room,
-          players: room.players.map((p) => ({
-            ...p,
-            score: p.score + (nextDub.scoresDelta?.[p.id] || 0),
-          })),
-          dubMic: nextDub,
-        };
-        awardDubXpAndAchievements(room, nextDub);
-      }
-      break;
-    }
-    case 'dub_play_again': {
-      if (room.dubMic && pid === room.hostId) {
-        const scenesPool = dataStore.dubScenes && dataStore.dubScenes.length > 0 ? dataStore.dubScenes : DEFAULT_DUB_SCENES;
-        const currIdx = scenesPool.findIndex((s) => s.id === room.dubMic!.sceneId);
-        const nextScene = scenesPool[(currIdx + 1) % scenesPool.length] || scenesPool[0];
-        room = {
-          ...room,
-          dubMic: createInitialDubMicState(room.players, scenesPool, nextScene?.id, room.dubMic.mode),
-        };
-      }
-      break;
-    }
     default:
       break;
   }
@@ -4349,62 +3995,6 @@ app.post('/api/rooms/action', (req, res) => {
   return res.json({ ok: true, room: sanitizeRoomForClient(result.room) });
 });
 
-app.post('/api/rooms/:code/dub-audio', (req, res) => {
-  const code = String(req.params.code || '').trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
-  const room = rooms.get(code);
-  if (!room || !room.dubMic) {
-    return res.status(404).json({ ok: false, error: 'الغرفة أو جولة الدوبلاج غير نشطة.' });
-  }
-  const pid = String(req.body?.playerId || '');
-  const player = room.players.find((p) => p.id === pid);
-  if (!player) {
-    return res.status(404).json({ ok: false, error: 'اللاعب غير موجود في الغرفة.' });
-  }
-  const audioDataUrl = typeof req.body?.audioDataUrl === 'string' ? req.body.audioDataUrl : '';
-  if (audioDataUrl && (!audioDataUrl.startsWith('data:audio/') || audioDataUrl.length > 4_000_000)) {
-    return res.status(400).json({ ok: false, error: 'صيغة أو حجم المقطع الصوتي غير صالح.' });
-  }
-
-  const dm = room.dubMic;
-  const charId = Object.entries(dm.assignments).find(([, assignee]) => assignee === pid)?.[0];
-  const scenesPool = dataStore.dubScenes && dataStore.dubScenes.length > 0 ? dataStore.dubScenes : DEFAULT_DUB_SCENES;
-  const scene = scenesPool.find((s) => s.id === dm.sceneId);
-  const charName = scene?.characters.find((c) => c.id === charId)?.name;
-
-  const newTake: DubTakeRecord = {
-    id: `take_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
-    playerId: pid,
-    playerName: player.name,
-    playerAvatar: player.avatar,
-    playerAvatarBg: player.avatarBg,
-    characterId: charId,
-    characterName: charName,
-    scriptText: sanitizeText(String(req.body?.scriptText || dm.scriptsByPlayer[pid] || ''), 360),
-    audioDataUrl: audioDataUrl || undefined,
-    durationSec: Math.max(1, Math.min(45, Number(req.body?.durationSec) || 8)),
-    createdAt: Date.now(),
-  };
-
-  const filtered = dm.takes.filter((t) => t.playerId !== pid);
-  const nextIdx = dm.performerQueue.indexOf(pid) + 1;
-  const nextPerformer =
-    nextIdx > 0 && nextIdx < dm.performerQueue.length
-      ? dm.performerQueue[nextIdx]
-      : dm.activePerformerId;
-
-  const updatedRoom: RoomState = {
-    ...room,
-    dubMic: {
-      ...dm,
-      takes: [...filtered, newTake],
-      activePerformerId: nextPerformer,
-    },
-  };
-  rooms.set(code, updatedRoom);
-  broadcastRoom(code);
-  return res.json({ ok: true, take: newTake, room: sanitizeRoomForClient(updatedRoom) });
-});
-
 // Explicit JSON 404 and Error handler for /api so API calls never receive HTML fallback pages
 app.use('/api', (_req, res) => {
   return res.status(404).json({ ok: false, error: 'مسار الخادم المطلوب غير موجود.' });
@@ -4468,7 +4058,7 @@ wss.on('connection', (ws) => {
   const initialId = `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
   clients.set(ws, { ws, playerId: initialId, roomCode: null });
 
-  ws.on('message', (raw) => {
+  ws.on('message', async (raw) => {
     let data: Record<string, unknown>;
     try {
       data = JSON.parse(String(raw));
@@ -4509,6 +4099,10 @@ wss.on('connection', (ws) => {
       const rpcId = String(data.rpcId || '');
       const action = String(data.action || '');
       const payload = (data.payload && typeof data.payload === 'object' ? data.payload : {}) as Record<string, unknown>;
+      const authAcc = resolveAccountFromToken(
+        typeof payload._authHeader === 'string' ? payload._authHeader : undefined,
+        payload.accountToken
+      );
       let result: { status: number; json: Record<string, unknown> } = {
         status: 404,
         json: { ok: false, error: 'Unsupported ws_rpc action' },
@@ -4542,6 +4136,55 @@ wss.on('connection', (ws) => {
         result = markNotificationsReadOnServer(payload);
       } else if (action === 'cheats_redeem') {
         result = redeemCheatOnServer(payload);
+      } else if (action === 'catalog_get') {
+        result = { status: 200, json: getCatalogPayload() };
+      } else if (action === 'jamrain_data') {
+        result = {
+          status: 200,
+          json: {
+            sections: dataStore.sections,
+            topics: dataStore.topics,
+            questions: dataStore.questions,
+          },
+        };
+      } else if (action === 'barrah_categories') {
+        result = { status: 200, json: { categories: dataStore.barrahCategories } };
+      } else if (action === 'reports_create') {
+        result = createReportOnServer(payload);
+      } else if (action === 'detective_cases') {
+        result = {
+          status: 200,
+          json: {
+            ok: true,
+            cases: PUBLIC_DETECTIVE_CASES,
+            categories: DETECTIVE_CATEGORIES,
+            difficulties: DIFFICULTY_LEVELS,
+          },
+        };
+      } else if (action === 'detective_verify') {
+        result = verifyDetectiveOnServer(payload);
+      } else if (action === 'ism_analyze') {
+        result = await analyzeIsmAnswersOnServer(payload);
+      } else if (action === 'auth_register') {
+        result = registerAccountOnServer(payload);
+      } else if (action === 'auth_login') {
+        result = loginAccountOnServer(payload);
+      } else if (action === 'auth_me') {
+        result = getAccountMeOnServer(authAcc);
+      } else if (action === 'plus_checkout') {
+        result = checkoutPlusOnServer(authAcc, payload);
+      } else if (action === 'plus_free_unlock') {
+        result = freeUnlockPlusOnServer(authAcc);
+      } else if (action === 'plus_customize') {
+        result = customizePlusOnServer(authAcc, payload);
+      } else if (action === 'tv_create') {
+        result = createTvSessionOnServer(authAcc);
+      } else if (action === 'tv_status') {
+        result = getTvStatusOnServer(payload.tvCode);
+      } else if (action === 'tv_pair') {
+        result = pairTvSessionOnServer(authAcc, payload);
+      } else if (action === 'tv_cast') {
+        result = castTvSessionOnServer(payload);
       }
       sendWs(ws, {
         type: 'ws_rpc_result',

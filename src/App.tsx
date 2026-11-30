@@ -3,7 +3,6 @@ import confetti from 'canvas-confetti';
 import {
   AppNotification,
   BarrahCategory,
-  DubMicScene,
   GameConfig,
   JamrPlusStatus,
   Question,
@@ -13,7 +12,6 @@ import {
 import { DEFAULT_GAMES, DEFAULT_SECTIONS } from './data/defaultGames';
 import { buildDefault6000Questions, DEFAULT_100_TOPICS } from './data/jamrain100Topics';
 import { DEFAULT_BARRAH_CATEGORIES } from './data/barrahSalfaCategories';
-import { DEFAULT_DUB_SCENES } from './data/dubMicScenes';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { HomeScreen } from './components/HomeScreen';
@@ -105,7 +103,6 @@ export default function App() {
   const [topics, setTopics] = useState<Topic[]>(DEFAULT_100_TOPICS);
   const [questions, setQuestions] = useState<Question[]>(() => buildDefault6000Questions());
   const [barrahCategories, setBarrahCategories] = useState<BarrahCategory[]>(DEFAULT_BARRAH_CATEGORIES);
-  const [dubScenes, setDubScenes] = useState<DubMicScene[]>(DEFAULT_DUB_SCENES);
 
   const [view, setView] = useState<ViewMode>({ kind: 'home' });
   const [onlineMatchActive, setOnlineMatchActive] = useState(false);
@@ -179,7 +176,6 @@ export default function App() {
       apiFetchJson<{
         games?: GameConfig[];
         barrahCategories?: BarrahCategory[];
-        dubScenes?: DubMicScene[];
       }>('/api/catalog'),
       apiFetchJson<{
         sections?: Section[];
@@ -193,16 +189,10 @@ export default function App() {
       if (Array.isArray(catRes.data.barrahCategories) && catRes.data.barrahCategories.length > 0) {
         setBarrahCategories(catRes.data.barrahCategories);
       }
-      if (Array.isArray(catRes.data.dubScenes) && catRes.data.dubScenes.length > 0) {
-        setDubScenes(catRes.data.dubScenes);
-      }
     } else if (catRes.isHtmlOrStatic || catRes.networkError) {
       const localSnap = loadLocalStoreSnapshot();
       if (localSnap.games.length > 0) setGames(localSnap.games);
       if (localSnap.barrahCategories.length > 0) setBarrahCategories(localSnap.barrahCategories);
-      if (Array.isArray(localSnap.dubScenes) && localSnap.dubScenes.length > 0) {
-        setDubScenes(localSnap.dubScenes);
-      }
     }
 
     if (jamRes.ok && jamRes.data) {
@@ -733,7 +723,6 @@ export default function App() {
               onCatalogUpdated={() => void fetchCatalogData()}
               games={games}
               barrahCategories={barrahCategories}
-              dubScenes={dubScenes}
               onMatchStateChange={setOnlineMatchActive}
               onExit={() => {
                 setOnlineMatchActive(false);

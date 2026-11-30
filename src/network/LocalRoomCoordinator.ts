@@ -26,7 +26,12 @@ import {
 } from '../shared/roomEngine';
 import { DEFAULT_BARRAH_CATEGORIES } from '../data/barrahSalfaCategories';
 import { PUBLIC_DETECTIVE_CASES } from '../data/detectivePublicCases';
-import type { DetectivePlayerAccusation, DetectiveRoomPhase } from '../types/detective';
+import { evaluateAccusationSolution } from '../data/detectiveSolutions.server.ts';
+import type {
+  DetectivePlayerAccusation,
+  DetectivePlayerRoundResult,
+  DetectiveRoomPhase,
+} from '../types/detective';
 
 type MessageListener = (payload: Record<string, unknown>) => void;
 
@@ -307,6 +312,7 @@ export class LocalRoomCoordinator {
             ismHayawan: undefined,
             barrah: undefined,
             mafia: undefined,
+            detective: undefined,
             messages: appendSystemChat(room, 'قام المضيف بتغيير اللعبة داخل الغرفة.'),
           };
         }
@@ -924,6 +930,78 @@ export class LocalRoomCoordinator {
                 [pid]: acc,
               },
             },
+          };
+        }
+        break;
+      }
+      case 'detective_close_case': {
+        if (room.detective && pid === room.hostId) {
+          const caseId = room.detective.caseId;
+          const caseData = PUBLIC_DETECTIVE_CASES.find((c) => c.id === caseId);
+          const accusationsByPlayer = room.detective.accusationsByPlayer || {};
+          let revealedSolution = room.detective.revealedSolution || null;
+          const resultsByPlayer: DetectivePlayerRoundResult[] = [];
+          const scoreMap: Record<string, number> = {};
+
+          for (const p of room.players) {
+            const acc = accusationsByPlayer[p.id];
+            const prog = room.detective.progressByPlayer[p.id];
+            const hintTiers = Array.from({ length: prog?.hintsUsed || 0 }, (_, idx) => idx + 1);
+            const evalRes = evaluateAccusationSolution({
+              caseId,
+              accusedSuspectId: acc?.suspectId || '',
+              cluesFoundCount: prog?.cluesFoundCount || 0,
+              usedHintTiers: hintTiers,
+              wrongAccusationsBefore: 0,
+            });
+            if (!revealedSolution && evalRes.solution) {
+              revealedSolution = evalRes.solution;
+            }
+            const suspectName =
+              caseData?.suspects.find((s) => s.id === acc?.suspectId)?.name || 'لم يُصوّت';
+            const pointsDelta = acc ? evalRes.pointsEarned : 0;
+            scoreMap[p.id] = pointsDelta;
+            resultsByPlayer.push({
+              playerId: p.id,
+              playerName: p.name,
+              avatar: p.avatar,
+              avatarBg: p.avatarBg,
+              accusedSuspectId: acc?.suspectId || null,
+              accusedSuspectName: suspectName,
+              isCorrect: Boolean(acc && evalRes.isCorrect),
+              pointsDelta,
+              cluesFoundCount: prog?.cluesFoundCount || 0,
+              hintsUsed: prog?.hintsUsed || 0,
+            });
+          }
+
+          room = {
+            ...room,
+            players: room.players.map((p) => ({
+              ...p,
+              score: Math.max(0, p.score + (scoreMap[p.id] || 0)),
+            })),
+            detective: {
+              ...room.detective,
+              phase: 'case_closed',
+              phaseDeadline: null,
+              revealedSolution,
+              resultsByPlayer,
+            },
+            messages: appendSystemChat(room, 'تم إغلاق القضية وكشف الحقيقة لجميع المحققين! 🔍'),
+          };
+        }
+        break;
+      }
+      case 'detective_next_case': {
+        if (pid === room.hostId) {
+          const nextCaseId = String(action.caseId || PUBLIC_DETECTIVE_CASES[0].id);
+          room = {
+            ...room,
+            status: 'playing',
+            selectedCaseId: nextCaseId,
+            detective: createInitialDetectiveState(nextCaseId),
+            messages: appendSystemChat(room, 'بدأ المحققون قضية جديدة الآن! 🕵️'),
           };
         }
         break;

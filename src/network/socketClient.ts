@@ -55,6 +55,7 @@ export class JamrSocketClient {
   private playerId: string;
   private categories: BarrahCategory[] = [];
   private voiceListeners = new Set<(payload: Record<string, unknown>) => void>();
+  private pendingWsActions: Array<Record<string, unknown>> = [];
 
   constructor(callbacks: SocketCallbacks) {
     this.callbacks = callbacks;
@@ -190,6 +191,15 @@ export class JamrSocketClient {
             }
           }
 
+          // Flush any queued room actions that arrived while WS was connecting
+          if (this.pendingWsActions.length > 0) {
+            const queued = [...this.pendingWsActions];
+            this.pendingWsActions = [];
+            queued.forEach((act) => {
+              this.sendWsRaw(act);
+            });
+          }
+
           finish(true);
         };
 
@@ -232,7 +242,10 @@ export class JamrSocketClient {
 
   private async trySilentRestoreRoom(roomCode: string, playerName: string, avatar: string, avatarBg?: string) {
     try {
-      const checkRes = await fetch(`/api/rooms/${encodeURIComponent(roomCode)}`, { cache: 'no-store' });
+      const checkRes = await fetch(`/api/rooms/${encodeURIComponent(roomCode)}`, {
+        cache: 'no-store',
+        credentials: 'include',
+      });
       if (!checkRes.ok) {
         this.clearSavedRoom();
         return;
@@ -361,7 +374,10 @@ export class JamrSocketClient {
         return;
       }
       try {
-        const res = await fetch(`/api/rooms/${encodeURIComponent(this.currentRoomCode)}`, { cache: 'no-store' });
+        const res = await fetch(`/api/rooms/${encodeURIComponent(this.currentRoomCode)}`, {
+          cache: 'no-store',
+          credentials: 'include',
+        });
         if (res.ok) {
           const data = await res.json();
           if (data?.ok && data.room) {
@@ -436,6 +452,7 @@ export class JamrSocketClient {
     try {
       const res = await fetch('/api/rooms/create', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           playerId: this.playerId,
@@ -457,8 +474,12 @@ export class JamrSocketClient {
       // Fall through to WS / P2P if HTTP endpoint is unreachable
     }
 
-    // Secondary attempt over WebSocket if already open
+    // Secondary attempt over WebSocket (await handshake if not yet open)
     if (this.sendWsRaw({ type: 'create_room', ...enrichedParams })) {
+      return;
+    }
+    const wsOk = await this.connect();
+    if (wsOk && this.sendWsRaw({ type: 'create_room', ...enrichedParams })) {
       return;
     }
 
@@ -506,6 +527,7 @@ export class JamrSocketClient {
     try {
       const res = await fetch('/api/rooms/join', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           roomCode: cleanCode,
@@ -538,21 +560,24 @@ export class JamrSocketClient {
       // Fall through if backend unreachable
     }
 
-    if (
-      this.sendWsRaw({
-        type: 'join_room',
-        roomCode: cleanCode,
-        existingPlayerId: this.playerId,
-        playerName: params.playerName,
-        avatar: params.avatar,
-        avatarBg: params.avatarBg,
-        isPlus: plusOk,
-        plusGlow: resolvedGlow,
-        plusTitle: resolvedTitle,
-        plusFrame: resolvedFrame,
-        plusAnimation: resolvedAnimation,
-      })
-    ) {
+    const joinWsPayload = {
+      type: 'join_room',
+      roomCode: cleanCode,
+      existingPlayerId: this.playerId,
+      playerName: params.playerName,
+      avatar: params.avatar,
+      avatarBg: params.avatarBg,
+      isPlus: plusOk,
+      plusGlow: resolvedGlow,
+      plusTitle: resolvedTitle,
+      plusFrame: resolvedFrame,
+      plusAnimation: resolvedAnimation,
+    };
+    if (this.sendWsRaw(joinWsPayload)) {
+      return;
+    }
+    const wsOk = await this.connect();
+    if (wsOk && this.sendWsRaw(joinWsPayload)) {
       return;
     }
 
@@ -584,30 +609,44 @@ export class JamrSocketClient {
       return;
     }
 
-    // Reliable REST action fallback if WebSocket is reconnecting or blocked by proxy
+    // Try HTTP REST action AND queue for WebSocket reconnect if iframe blocks HTTP
     if (enriched.roomCode) {
-      void this.sendActionViaHttp(enriched);
+      void this.sendActionViaHttpOrWs(enriched);
     }
   }
 
-  private async sendActionViaHttp(payload: Record<string, unknown>) {
+  private async sendActionViaHttpOrWs(payload: Record<string, unknown>) {
     try {
       const res = await fetch('/api/rooms/action', {
         method: 'POST',
+        credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
       const contentType = res.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) return;
-      const data = await res.json();
-      if (res.ok && data?.ok && data.room) {
-        this.callbacks.onRoomState(data.room as RoomState);
-      } else if (data?.error) {
-        this.callbacks.onError(String(data.error));
+      if (contentType.includes('application/json')) {
+        const data = await res.json();
+        if (res.ok && data?.ok && data.room) {
+          this.callbacks.onRoomState(data.room as RoomState);
+        } else if (data?.error) {
+          this.callbacks.onError(String(data.error));
+        }
+        return;
       }
     } catch {
-      // ignore transient network error
+      // Fall through to WebSocket retry
     }
+
+    if (this.sendWsRaw(payload)) return;
+    this.pendingWsActions.push(payload);
+    if (this.pendingWsActions.length > 25) {
+      this.pendingWsActions.shift();
+    }
+    void this.connect();
+  }
+
+  private async sendActionViaHttp(payload: Record<string, unknown>) {
+    await this.sendActionViaHttpOrWs(payload);
   }
 
   public leaveRoom() {

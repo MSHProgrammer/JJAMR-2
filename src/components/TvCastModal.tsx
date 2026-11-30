@@ -529,7 +529,7 @@ export const TvCastModal: React.FC<TvCastModalProps> = ({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <button
                   type="button"
-                  disabled={castingBusy || !hasPlus}
+                  disabled={castingBusy}
                   onClick={() => void handleStartBroadcast(true)}
                   className="py-3.5 rounded-xl bg-gradient-to-l from-amber-400 via-yellow-500 to-orange-500 text-[#140D05] font-black text-sm flex items-center justify-center gap-2 shadow-lg cursor-pointer disabled:opacity-45"
                 >

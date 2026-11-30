@@ -121,16 +121,12 @@ export const SmartDetectiveEngine: React.FC<SmartDetectiveEngineProps> = ({
   // Fetch authoritative public cases from server
   useEffect(() => {
     let active = true;
-    fetch('/api/detective/cases')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (active && data?.cases && Array.isArray(data.cases) && data.cases.length > 0) {
-          setCases(data.cases);
-        }
-      })
-      .catch(() => {
-        // Fallback already initialized to PUBLIC_DETECTIVE_CASES
-      });
+    void apiFetchJson<{ cases?: DetectiveCasePublic[] }>('/api/detective/cases').then((res) => {
+      const data = res.data;
+      if (active && res.ok && data?.cases && Array.isArray(data.cases) && data.cases.length > 0) {
+        setCases(data.cases);
+      }
+    });
     return () => {
       active = false;
     };

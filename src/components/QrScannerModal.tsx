@@ -27,6 +27,12 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
   const streamRef = useRef<MediaStream | null>(null);
   const rafRef = useRef<number | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const roomCbRef = useRef(onScannedRoomCode);
+  const adminCbRef = useRef(onScannedAdminUsername);
+  const tvCbRef = useRef(onScannedTvCode);
+  roomCbRef.current = onScannedRoomCode;
+  adminCbRef.current = onScannedAdminUsername;
+  tvCbRef.current = onScannedTvCode;
 
   const [cameraActive, setCameraActive] = useState(false);
   const [error, setError] = useState('');
@@ -89,25 +95,25 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
             const decoded = jsQR(imgData.data, w, h, { inversionAttempts: 'dontInvert' });
             if (decoded?.data) {
               const tvCode = extractTvCodeFromQrPayload(decoded.data);
-              if (tvCode && onScannedTvCode) {
+              if (tvCode && tvCbRef.current) {
                 SoundFX.playCorrect();
                 stopCamera();
-                onScannedTvCode(tvCode);
+                tvCbRef.current(tvCode);
                 return;
               }
               const adminToken = extractAdminQrTokenFromPayload(decoded.data);
               const adminUser = extractAdminUsernameFromQrPayload(decoded.data);
-              if ((adminUser || adminToken) && onScannedAdminUsername) {
+              if ((adminUser || adminToken) && adminCbRef.current) {
                 SoundFX.playCorrect();
                 stopCamera();
-                onScannedAdminUsername(adminUser || adminToken || '', adminToken || undefined);
+                adminCbRef.current(adminUser || adminToken || '', adminToken || undefined);
                 return;
               }
               const roomCode = extractRoomCodeFromQrPayload(decoded.data);
               if (roomCode) {
                 SoundFX.playCorrect();
                 stopCamera();
-                onScannedRoomCode(roomCode);
+                roomCbRef.current(roomCode);
                 return;
               }
             }
@@ -123,10 +129,11 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
       cancelled = true;
       stopCamera();
     };
-  }, [onScannedRoomCode, onScannedAdminUsername, onScannedTvCode]);
+  }, []);
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     setError('');
     const reader = new FileReader();

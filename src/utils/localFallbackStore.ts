@@ -2,13 +2,11 @@ import {
   BugReport,
   CheatCodeConfig,
   DataStoreSnapshot,
-  DubMicScene,
   GameConfig,
 } from '../types/jamr';
 import { DEFAULT_GAMES, DEFAULT_SECTIONS } from '../data/defaultGames';
 import { buildDefault6000Questions, DEFAULT_100_TOPICS } from '../data/jamrain100Topics';
 import { DEFAULT_BARRAH_CATEGORIES } from '../data/barrahSalfaCategories';
-import { DEFAULT_DUB_SCENES } from '../data/dubMicScenes';
 
 export const LOCAL_STORE_KEY = 'jamr_local_store_v1';
 export const LOCAL_REPORTS_KEY = 'jamr_local_reports_v1';
@@ -62,12 +60,9 @@ export function loadLocalStoreSnapshot(): DataStoreSnapshot {
     overrides = {};
   }
 
-  const games: GameConfig[] = Array.isArray(overrides.games) && overrides.games.length > 0
+  const games: GameConfig[] = (Array.isArray(overrides.games) && overrides.games.length > 0
     ? overrides.games
-    : DEFAULT_GAMES;
-  const dubScenes: DubMicScene[] = Array.isArray(overrides.dubScenes) && overrides.dubScenes.length > 0
-    ? overrides.dubScenes
-    : DEFAULT_DUB_SCENES;
+    : DEFAULT_GAMES).filter((g) => g.id !== 'dub_mic');
 
   return {
     sections: Array.isArray(overrides.sections) && overrides.sections.length > 0 ? overrides.sections : DEFAULT_SECTIONS,
@@ -81,7 +76,6 @@ export function loadLocalStoreSnapshot(): DataStoreSnapshot {
     reports: loadLocalReports(),
     mimicSounds: Array.isArray(overrides.mimicSounds) ? overrides.mimicSounds : [],
     cheatCodes: loadLocalCheatCodes(),
-    dubScenes,
   };
 }
 
@@ -91,7 +85,6 @@ export function saveLocalStoreSnapshot(store: DataStoreSnapshot): void {
     saveLocalCheatCodes(store.cheatCodes || []);
     const compact: Partial<DataStoreSnapshot> = {
       games: store.games,
-      dubScenes: store.dubScenes,
       sections: store.sections,
       barrahCategories: store.barrahCategories,
       mimicSounds: store.mimicSounds,

@@ -22,6 +22,19 @@ export async function tryUnlockIframeStorageAccess(): Promise<void> {
   }
 }
 
+function extractAuthHeader(headers?: HeadersInit): string | undefined {
+  if (!headers) return undefined;
+  if (headers instanceof Headers) {
+    return headers.get('Authorization') || headers.get('authorization') || undefined;
+  }
+  if (Array.isArray(headers)) {
+    const found = headers.find(([k]) => k.toLowerCase() === 'authorization');
+    return found?.[1];
+  }
+  const rec = headers as Record<string, string>;
+  return rec.Authorization || rec.authorization || undefined;
+}
+
 function mapRouteToWsRpc(
   url: string,
   options: RequestInit
@@ -37,6 +50,10 @@ function mapRouteToWsRpc(
         bodyObj = {};
       }
     }
+    const authHeader = extractAuthHeader(options.headers);
+    if (authHeader && !bodyObj._authHeader) {
+      bodyObj._authHeader = authHeader;
+    }
 
     if (pathname === '/api/users/register') return { action: 'users_register', payload: bodyObj };
     if (pathname === '/api/users/sync-presence') return { action: 'users_sync_presence', payload: bodyObj };
@@ -49,6 +66,26 @@ function mapRouteToWsRpc(
     if (pathname === '/api/friends/invite-room') return { action: 'friends_invite_room', payload: bodyObj };
     if (pathname === '/api/notifications/read') return { action: 'notifications_read', payload: bodyObj };
     if (pathname === '/api/cheats/redeem') return { action: 'cheats_redeem', payload: bodyObj };
+    if (pathname === '/api/catalog') return { action: 'catalog_get', payload: bodyObj };
+    if (pathname === '/api/jamrain/data') return { action: 'jamrain_data', payload: bodyObj };
+    if (pathname === '/api/barrah/categories') return { action: 'barrah_categories', payload: bodyObj };
+    if (pathname === '/api/reports') return { action: 'reports_create', payload: bodyObj };
+    if (pathname === '/api/detective/cases') return { action: 'detective_cases', payload: bodyObj };
+    if (pathname === '/api/detective/verify') return { action: 'detective_verify', payload: bodyObj };
+    if (pathname === '/api/ism/analyze-answers') return { action: 'ism_analyze', payload: bodyObj };
+    if (pathname === '/api/auth/register') return { action: 'auth_register', payload: bodyObj };
+    if (pathname === '/api/auth/login') return { action: 'auth_login', payload: bodyObj };
+    if (pathname === '/api/auth/me') return { action: 'auth_me', payload: bodyObj };
+    if (pathname === '/api/plus/checkout') return { action: 'plus_checkout', payload: bodyObj };
+    if (pathname === '/api/plus/free-unlock') return { action: 'plus_free_unlock', payload: bodyObj };
+    if (pathname === '/api/plus/customize') return { action: 'plus_customize', payload: bodyObj };
+    if (pathname === '/api/tv/create') return { action: 'tv_create', payload: bodyObj };
+    if (pathname.startsWith('/api/tv/status/')) {
+      const tvCode = decodeURIComponent(pathname.slice('/api/tv/status/'.length));
+      return { action: 'tv_status', payload: { ...bodyObj, tvCode } };
+    }
+    if (pathname === '/api/tv/pair') return { action: 'tv_pair', payload: bodyObj };
+    if (pathname === '/api/tv/cast') return { action: 'tv_cast', payload: bodyObj };
     return null;
   } catch {
     return null;

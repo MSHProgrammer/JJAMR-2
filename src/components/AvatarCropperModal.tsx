@@ -21,6 +21,7 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({ onSave, 
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     setError('');
     const reader = new FileReader();
