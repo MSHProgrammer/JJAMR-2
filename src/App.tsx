@@ -28,7 +28,6 @@ import { AuthModal } from './components/AuthModal';
 import { TvCastModal } from './components/TvCastModal';
 import { AvatarCropperModal } from './components/AvatarCropperModal';
 import { SecretCodesModal, ActiveCheatEntry, loadActiveCheats } from './components/SecretCodesModal';
-import { AdminPanelModal } from './components/AdminPanelModal';
 import { FriendsAndNotificationsModal } from './components/FriendsAndNotificationsModal';
 import { RoomQrModal } from './components/RoomQrModal';
 import { CharacterReactionProvider } from './context/CharacterReactionContext';
@@ -57,8 +56,6 @@ import {
   sanitizeAvatarBg,
   sanitizeAvatarId,
 } from './data/characterAvatars';
-
-const ADMIN_PORTAL_URL = 'https://aledara-jamr.vercel.app';
 
 type ViewMode =
   | { kind: 'home' }
@@ -131,7 +128,6 @@ export default function App() {
     roomCode?: string;
   } | null>(null);
   const [showSecretCodesModal, setShowSecretCodesModal] = useState(false);
-  const [adminPanelToken, setAdminPanelToken] = useState<string | null>(null);
   const [showAvatarCropperModal, setShowAvatarCropperModal] = useState(false);
   const [showQrGeneratorModal, setShowQrGeneratorModal] = useState(false);
   const [friendsModalTab, setFriendsModalTab] = useState<'friends' | 'notifications' | null>(null);
@@ -495,18 +491,12 @@ export default function App() {
   };
 
   const handleOpenAvatarCropper = () => {
-    if (!isPlusActive(plusStatus)) {
-      setPlusPromoReason(
-        'رفع صورة شخصية من الاستوديو مع القص الدائري متاح حصرياً لمشتركي جَمْر بلس (٢ ريال/سنة).'
-      );
-      setShowPlusModal(true);
-      return;
-    }
+    if (!isPlusActive(plusStatus)) return;
     setShowAvatarCropperModal(true);
   };
 
-  // Hidden silent unlock trigger in the bottom-left corner (grants full Jamr Plus features for free without payment)
-  const handleHiddenFreePlusUnlock = async () => {
+  // Unlock full Plus features when user enters secret code "pls1"
+  const handleUnlockPlusViaCode = async () => {
     const headers: Record<string, string> = {};
     if (accountSession?.token) {
       headers.Authorization = `Bearer ${accountSession.token}`;
@@ -533,20 +523,22 @@ export default function App() {
             paymentMethod: 'free_pass',
             priceSar: 0,
             activatedVia: 'hidden_pass',
-            planLabel: 'جَمْر بلس — سنة كاملة',
+            planLabel: 'تفعيل خاص (pls1)',
           };
 
     handleUpdatePlus(unlocked);
     SoundFX.playWin();
-    confetti({ particleCount: 95, spread: 75, origin: { x: 0.12, y: 0.9 } });
+    confetti({ particleCount: 95, spread: 75, origin: { y: 0.6 } });
     handleIncomingNotification({
-      id: `plus_free_${Date.now()}`,
+      id: `plus_code_${Date.now()}`,
       type: 'system',
-      title: 'تم تفعيل جَمْر بلس 👑',
-      body: 'مبروك! تم فتح جميع ميزات جَمْر بلس لك لمدة سنة كاملة.',
+      title: 'تم تفعيل المزايا الخاصة ✨',
+      body: 'تم فتح جميع الشخصيات والأنميشن وحزم الألوان والعرض على الشاشة بنجاح.',
       createdAt: Date.now(),
       read: false,
     });
+    setPlusPromoReason(undefined);
+    setShowPlusModal(true);
   };
 
   const openOfflineGame = (game: GameConfig) => {
@@ -724,10 +716,6 @@ export default function App() {
               onUpdatePlayerAvatar={handleSaveAvatar}
               onUpdatePlayerAvatarBg={handleSaveAvatarBg}
               onOpenAvatarCropper={handleOpenAvatarCropper}
-              onOpenPlusModal={() => {
-                setPlusPromoReason(undefined);
-                setShowPlusModal(true);
-              }}
               onOpenTvCast={(rc) =>
                 setTvCastState({ mode: 'tv_screen', roomCode: rc || activeRoomCode || undefined })
               }
@@ -758,15 +746,6 @@ export default function App() {
 
         <Footer onOpenReport={() => setShowReportModal(true)} />
 
-        {/* Completely invisible bottom-left secret button that unlocks full Jamr Plus features for free */}
-        <button
-          type="button"
-          tabIndex={-1}
-          aria-hidden="true"
-          onClick={() => void handleHiddenFreePlusUnlock()}
-          className="fixed bottom-0 left-0 w-10 h-10 z-[85] opacity-0 bg-transparent border-0 cursor-default focus:outline-none"
-        />
-
         {/* Zero-Login First-Load Name + Character Onboarding */}
         {!playerName && (
           <NameOnboardingModal
@@ -774,10 +753,6 @@ export default function App() {
             initialAvatarBg={playerAvatarBg}
             isPlus={hasPlus}
             onOpenAvatarCropper={handleOpenAvatarCropper}
-            onOpenPlusModal={() => {
-              setPlusPromoReason(undefined);
-              setShowPlusModal(true);
-            }}
             onConfirm={(name, avatarId, avatarBg) => {
               handleSaveName(name);
               handleSaveAvatar(avatarId);
@@ -852,43 +827,18 @@ export default function App() {
             plusStatus={plusStatus}
             playerName={playerName || 'لاعب جَمْر'}
             username={username}
-            onOpenPlusModal={() => {
-              setTvCastState(null);
-              setPlusPromoReason(
-                'ميزة العرض والبث المباشر على شاشة التلفاز متاحة حصرياً لأعضاء جَمْر بلس.'
-              );
-              setShowPlusModal(true);
-            }}
             onClose={() => setTvCastState(null)}
           />
         )}
 
         {showSecretCodesModal && (
           <SecretCodesModal
-            onUnlockAdmin={(enteredCode, token) => {
-              if (token) {
-                setShowSecretCodesModal(false);
-                setAdminPanelToken(token);
-              } else {
-                const targetUrl = `${ADMIN_PORTAL_URL}/#code=${encodeURIComponent(enteredCode)}`;
-                try {
-                  (window.top || window).location.href = targetUrl;
-                } catch {
-                  window.location.href = targetUrl;
-                }
-              }
+            onUnlockPlus={() => {
+              setShowSecretCodesModal(false);
+              void handleUnlockPlusViaCode();
             }}
             onCheatActivated={(updated) => setActiveCheats(updated)}
             onClose={() => setShowSecretCodesModal(false)}
-          />
-        )}
-
-        {adminPanelToken && (
-          <AdminPanelModal
-            adminToken={adminPanelToken}
-            externalPortalUrl={ADMIN_PORTAL_URL}
-            onDataUpdated={() => void fetchCatalogData()}
-            onClose={() => setAdminPanelToken(null)}
           />
         )}
 
@@ -906,11 +856,6 @@ export default function App() {
             onClaimAdminPayload={handleClaimAdminUsername}
             onNotificationsChange={setNotifications}
             onJoinRoomDirect={handleJoinRoomDirect}
-            onOpenPlusOffer={(reason) => {
-              setFriendsModalTab(null);
-              setPlusPromoReason(reason);
-              setShowPlusModal(true);
-            }}
             onClose={() => setFriendsModalTab(null)}
           />
         )}

@@ -86,7 +86,7 @@ export const JamrPlusModal: React.FC<JamrPlusModalProps> = ({
 }) => {
   const active = isPlusActive(plusStatus);
   const [sectionTab, setSectionTab] = useState<'overview' | 'themes' | 'avatars' | 'animations' | 'glow_perks'>(
-    active ? 'themes' : 'overview'
+    'themes'
   );
   const [animCategory, setAnimCategory] = useState<'all' | PlusCharacterAnimation['category']>('all');
   const [previewCharId, setPreviewCharId] = useState<string>(playerAvatar);
@@ -309,14 +309,11 @@ export const JamrPlusModal: React.FC<JamrPlusModalProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-lg sm:text-xl font-black text-amber-300">
-                  {active ? 'عضوية جَمْر بلس المفعّلة 👑' : 'اشتراك جَمْر بلس — JAMR PLUS 🔥'}
+                  {active ? 'استوديو التخصيص والمزايا الخاصة ✨' : 'المزايا الخاصة 🔥'}
                 </h2>
-                <span className="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-amber-400 text-[#140D05]">
-                  ريالان / سنة كاملة
-                </span>
               </div>
               <p className="text-[11px] text-amber-200/80">
-                تخصيص كامل للهوية والشخصيات والشاشة والتوهج — بدون إقفال أي ألعاب!
+                تخصيص كامل للهوية والشخصيات والشاشة والتوهج والأنميشن — بدون إقفال أي ألعاب!
               </p>
             </div>
           </div>
@@ -331,13 +328,13 @@ export const JamrPlusModal: React.FC<JamrPlusModalProps> = ({
         </div>
 
         {/* Navigation Tabs */}
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5 p-2.5 bg-[#FFF8EE] border-b border-amber-200">
+        <div className={`grid grid-cols-2 ${active ? 'sm:grid-cols-4' : 'sm:grid-cols-5'} gap-1.5 p-2.5 bg-[#FFF8EE] border-b border-amber-200`}>
           {[
-            { id: 'overview', label: active ? 'الاشتراك وحسابي 👑' : 'اشترك الآن (٢ ريال) 💳' },
+            ...(!active ? [{ id: 'overview', label: 'تفعيل الحساب 💳' }] : []),
             { id: 'themes', label: '10 حزم ألوان + الموقع 🎨' },
             { id: 'avatars', label: '50 شخصية + الاستوديو 🧑‍🎨' },
             { id: 'animations', label: '50 أنميشن للشخصيات 💃' },
-            { id: 'glow_perks', label: 'التوهج + 11 ميزة + TV ✨' },
+            { id: 'glow_perks', label: 'التوهج + المزايا + TV ✨' },
           ].map((t) => (
             <button
               key={t.id}
@@ -400,13 +397,13 @@ export const JamrPlusModal: React.FC<JamrPlusModalProps> = ({
 
               <p className="text-xs sm:text-sm text-amber-100/85 leading-relaxed">
                 {active
-                  ? `أهلاً بك في نادي جَمْر بلس! اشتراكك فعّال حتى ${formatPlusExpiryDate(plusStatus.expiresAt) || 'عام كامل من اليوم'}. استمتع بـ 50 شخصية جديدة، 10 حزم ألوان تغيّر الموقع بالكامل، التوهج الفريد، البث على شاشة التلفاز، وصورتك من الاستوديو.`
-                  : 'احصل على عضوية جَمْر بلس الكاملة لمدة سنة واحدة مقابل ريالين سعوديين فقط (٢ ريال)! خصّص ألوان الموقع بالكامل، افتح 50 شخصية جديدة، ارفع صورتك من الاستوديو، أضف توهجاً حول اسمك، واعرض ألعابكم على شاشة التلفاز.'}
+                  ? 'تم فتح جميع المزايا الخاصة بنجاح! استمتع بـ 50 شخصية جديدة، 50 أنميشن لكل شخصية، 10 حزم ألوان تغيّر الموقع بالكامل، التوهج الفريد، البث على شاشة التلفاز، وصورتك من الاستوديو.'
+                  : 'استوديو التخصيص الكامل للهوية والشخصيات والألوان والأنميشن والبث على الشاشة.'}
               </p>
 
               <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 pt-1">
                 <span className="px-3 py-1 rounded-xl bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[11px] font-black">
-                  💰 السعر: ٢ ريال سعودي / سنة
+                  ✨ 50 شخصية + 50 أنميشن + 10 ثيمات
                 </span>
                 <span className="px-3 py-1 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-[11px] font-black">
                   🎮 جميع الألعاب مجانية للجميع دائماً

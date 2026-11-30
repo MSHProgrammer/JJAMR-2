@@ -106,11 +106,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       }
       SoundFX.playCorrect();
       onAuthSuccess(nextSession, res.data.account.plus, res.data.plusExpired);
-      setSuccessMsg(
-        res.data.plusExpired
-          ? 'تم تسجيل الدخول، ولكن انتهت سنة اشتراكك في جَمْر بلس ويمكنك تجديده الآن.'
-          : 'تم تسجيل الدخول بنجاح وحفظ حسابك! ✅'
-      );
+      setSuccessMsg('تم تسجيل الدخول بنجاح وحفظ حسابك! ✅');
       return;
     }
 
@@ -151,7 +147,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <div className="p-6 space-y-5">
           <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-[#5A3E32] leading-relaxed">
             تسجيل الدخول <span className="font-black text-[#23140E]">اختياري تماماً للّعب</span>، وفائدته الأساسية هي{' '}
-            <span className="font-black text-orange-700">حفظ اشتراكك في جَمْر بلس لمدة سنة كاملة</span> حتى لا تضيع أموالك عند تغيير الجهاز أو المتصفح —{' '}
+            <span className="font-black text-orange-700">حفظ حسابك وبياناتك</span> عند تغيير الجهاز أو المتصفح —{' '}
             <span className="font-bold">ولا نرسل أي رسائل على بريدك الإلكتروني.</span>
           </div>
 
@@ -165,14 +161,10 @@ export const AuthModal: React.FC<AuthModalProps> = ({
                 <div className="text-xs font-mono font-bold text-[#23140E]" dir="ltr">
                   {accountSession.email}
                 </div>
-                {isPlusActive(plusStatus) ? (
+                {isPlusActive(plusStatus) && (
                   <div className="inline-flex items-center gap-1.5 text-[11px] font-black bg-amber-100 text-amber-900 px-3 py-1 rounded-full">
                     <Crown className="w-3.5 h-3.5 text-amber-600" />
-                    <span>جَمْر بلس نشط حتى {formatPlusExpiryDate(plusStatus.expiresAt)}</span>
-                  </div>
-                ) : (
-                  <div className="text-[11px] font-bold text-[#6B4E40]">
-                    لا يوجد اشتراك جَمْر بلس نشط على هذا الحساب حالياً.
+                    <span>الميزات الإضافية نشطة حتى {formatPlusExpiryDate(plusStatus.expiresAt)}</span>
                   </div>
                 )}
               </div>

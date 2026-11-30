@@ -22,6 +22,157 @@ export async function tryUnlockIframeStorageAccess(): Promise<void> {
   }
 }
 
+function mapRouteToWsRpc(
+  url: string,
+  options: RequestInit
+): { action: string; payload: Record<string, unknown> } | null {
+  try {
+    const parsed = new URL(url, typeof window !== 'undefined' ? window.location.origin : 'http://localhost');
+    const pathname = parsed.pathname;
+    let bodyObj: Record<string, unknown> = {};
+    if (typeof options.body === 'string' && options.body.trim()) {
+      try {
+        bodyObj = JSON.parse(options.body) as Record<string, unknown>;
+      } catch {
+        bodyObj = {};
+      }
+    }
+
+    if (pathname === '/api/users/register') return { action: 'users_register', payload: bodyObj };
+    if (pathname === '/api/users/sync-presence') return { action: 'users_sync_presence', payload: bodyObj };
+    if (pathname === '/api/users/claim-admin-qr') return { action: 'users_claim_admin_qr', payload: bodyObj };
+    if (pathname === '/api/friends/state') {
+      return { action: 'friends_state', payload: { username: parsed.searchParams.get('username') || '' } };
+    }
+    if (pathname === '/api/friends/request') return { action: 'friends_request', payload: bodyObj };
+    if (pathname === '/api/friends/respond') return { action: 'friends_respond', payload: bodyObj };
+    if (pathname === '/api/friends/invite-room') return { action: 'friends_invite_room', payload: bodyObj };
+    if (pathname === '/api/notifications/read') return { action: 'notifications_read', payload: bodyObj };
+    if (pathname === '/api/cheats/redeem') return { action: 'cheats_redeem', payload: bodyObj };
+    return null;
+  } catch {
+    return null;
+  }
+}
+
+let sharedRpcWs: WebSocket | null = null;
+let sharedRpcConnectPromise: Promise<WebSocket | null> | null = null;
+const pendingRpcMap = new Map<
+  string,
+  { resolve: (res: { ok: boolean; status: number; data: unknown } | null) => void; timer: number }
+>();
+
+function getOrConnectRpcWs(): Promise<WebSocket | null> {
+  if (typeof window === 'undefined' || typeof WebSocket === 'undefined') return Promise.resolve(null);
+  const host = window.location.hostname;
+  if (['pages.dev', 'netlify.app', 'github.io'].some((s) => host.endsWith(s))) {
+    return Promise.resolve(null);
+  }
+  if (sharedRpcWs && sharedRpcWs.readyState === WebSocket.OPEN) {
+    return Promise.resolve(sharedRpcWs);
+  }
+  if (sharedRpcConnectPromise) return sharedRpcConnectPromise;
+
+  sharedRpcConnectPromise = new Promise((resolve) => {
+    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    const wsUrl = `${proto}//${window.location.host}/ws`;
+    let settled = false;
+    const done = (ws: WebSocket | null) => {
+      if (settled) return;
+      settled = true;
+      sharedRpcConnectPromise = null;
+      resolve(ws);
+    };
+    const timeout = window.setTimeout(() => done(null), 3200);
+    try {
+      const ws = new WebSocket(wsUrl);
+      ws.onopen = () => {
+        clearTimeout(timeout);
+        sharedRpcWs = ws;
+        done(ws);
+      };
+      ws.onmessage = (event) => {
+        try {
+          const msg = JSON.parse(String(event.data));
+          if (msg?.type === 'ws_rpc_result' && typeof msg.rpcId === 'string') {
+            const pending = pendingRpcMap.get(msg.rpcId);
+            if (pending) {
+              clearTimeout(pending.timer);
+              pendingRpcMap.delete(msg.rpcId);
+              pending.resolve({
+                ok: Boolean(msg.ok),
+                status: Number(msg.status || 200),
+                data: msg.data ?? null,
+              });
+            }
+          }
+        } catch {
+          // ignore
+        }
+      };
+      ws.onclose = () => {
+        clearTimeout(timeout);
+        if (sharedRpcWs === ws) sharedRpcWs = null;
+        done(null);
+      };
+      ws.onerror = () => {
+        clearTimeout(timeout);
+        if (sharedRpcWs === ws) sharedRpcWs = null;
+        done(null);
+      };
+    } catch {
+      clearTimeout(timeout);
+      done(null);
+    }
+  });
+
+  return sharedRpcConnectPromise;
+}
+
+async function tryWsRpc<T>(
+  url: string,
+  options: RequestInit
+): Promise<ApiResult<T> | null> {
+  const mapped = mapRouteToWsRpc(url, options);
+  if (!mapped) return null;
+  const ws = await getOrConnectRpcWs();
+  if (!ws || ws.readyState !== WebSocket.OPEN) return null;
+
+  const rpcId = `rpc_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+  const res = await new Promise<{ ok: boolean; status: number; data: unknown } | null>((resolve) => {
+    const timer = window.setTimeout(() => {
+      pendingRpcMap.delete(rpcId);
+      resolve(null);
+    }, 4000);
+    pendingRpcMap.set(rpcId, { resolve, timer });
+    try {
+      ws.send(
+        JSON.stringify({
+          type: 'ws_rpc',
+          rpcId,
+          action: mapped.action,
+          payload: mapped.payload,
+        })
+      );
+    } catch {
+      clearTimeout(timer);
+      pendingRpcMap.delete(rpcId);
+      resolve(null);
+    }
+  });
+
+  if (!res) return null;
+  return {
+    ok: res.ok && res.data !== null,
+    status: res.status,
+    data: (res.data as T) ?? null,
+    rawText: '',
+    isHtmlOrStatic: false,
+    isAuthBlocked: false,
+    networkError: false,
+  };
+}
+
 export async function apiFetchJson<T = Record<string, any>>(
   url: string,
   options: RequestInit = {},
@@ -66,7 +217,18 @@ export async function apiFetchJson<T = Record<string, any>>(
         lower.includes('405 not allowed') ||
         lower.includes('aistudio'));
 
-    const isHtmlOrStatic = !parsed && (res.status === 404 || res.status === 405 || isAuthBlocked || lower.includes('<!doctype html') || lower.includes('<html'));
+    const isHtmlOrStatic =
+      !parsed &&
+      (res.status === 404 ||
+        res.status === 405 ||
+        isAuthBlocked ||
+        lower.includes('<!doctype html') ||
+        lower.includes('<html'));
+
+    if (isHtmlOrStatic || isAuthBlocked) {
+      const wsFallback = await tryWsRpc<T>(url, options);
+      if (wsFallback) return wsFallback;
+    }
 
     return {
       ok: res.ok && parsed !== null,
@@ -78,6 +240,9 @@ export async function apiFetchJson<T = Record<string, any>>(
       networkError: false,
     };
   } catch {
+    const wsFallback = await tryWsRpc<T>(url, options);
+    if (wsFallback) return wsFallback;
+
     return {
       ok: false,
       status: 0,

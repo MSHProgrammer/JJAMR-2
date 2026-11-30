@@ -17,7 +17,6 @@ import {
   Crown,
   LogIn,
   Tv,
-  Lock,
 } from 'lucide-react';
 import { SoundFX } from '../utils/soundFx';
 import { JamrFlameLogo, FestiveGarlandStrip } from './FestiveDecor';
@@ -261,44 +260,30 @@ export const Header: React.FC<HeaderProps> = ({
                 )}
 
                 <div className="grid grid-cols-5 gap-1.5 max-h-48 overflow-y-auto">
-                  {CHARACTER_AVATARS.map((char) => {
-                    const locked = Boolean(char.isPlusOnly && !hasPlus);
-                    return (
-                      <button
-                        key={char.id}
-                        type="button"
-                        onClick={() => {
-                          if (locked) {
-                            SoundFX.playClick();
-                            setShowAvatarMenu(false);
-                            onOpenPlusModal();
-                            return;
-                          }
-                          SoundFX.playTileSelect();
-                          onUpdatePlayerAvatar(char.id);
-                          triggerReaction('excited', `${char.tagline}! 🔥`, 2000);
-                        }}
-                        title={locked ? `${char.tagline} (حصري لجَمْر بلس 👑)` : char.tagline}
-                        className={`relative p-1 rounded-xl flex items-center justify-center cursor-pointer transition-all ${
-                          playerAvatar === char.id
-                            ? 'bg-amber-50 ring-2 ring-orange-500 scale-105'
-                            : 'hover:bg-[#FFF8EE]'
-                        } ${locked ? 'opacity-65' : ''}`}
-                      >
-                        <CharacterAvatar
-                          avatarId={char.id}
-                          backgroundColor={playerAvatarBg}
-                          size={40}
-                          interactive={false}
-                        />
-                        {locked && (
-                          <span className="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-[#1C140A] text-amber-300 flex items-center justify-center">
-                            <Lock className="w-2.5 h-2.5" />
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
+                  {CHARACTER_AVATARS.filter((char) => hasPlus || !char.isPlusOnly).map((char) => (
+                    <button
+                      key={char.id}
+                      type="button"
+                      onClick={() => {
+                        SoundFX.playTileSelect();
+                        onUpdatePlayerAvatar(char.id);
+                        triggerReaction('excited', `${char.tagline}! 🔥`, 2000);
+                      }}
+                      title={char.tagline}
+                      className={`relative p-1 rounded-xl flex items-center justify-center cursor-pointer transition-all ${
+                        playerAvatar === char.id
+                          ? 'bg-amber-50 ring-2 ring-orange-500 scale-105'
+                          : 'hover:bg-[#FFF8EE]'
+                      }`}
+                    >
+                      <CharacterAvatar
+                        avatarId={char.id}
+                        backgroundColor={playerAvatarBg}
+                        size={40}
+                        interactive={false}
+                      />
+                    </button>
+                  ))}
                 </div>
                 <div className="pt-2 border-t border-amber-100 space-y-1.5">
                   <div className="text-[11px] font-extrabold text-[#5A3E32]">خلفية الصورة:</div>
@@ -392,24 +377,43 @@ export const Header: React.FC<HeaderProps> = ({
             <>
               <div className="fixed inset-0 z-40" onClick={() => setShowMoreMenu(false)} />
               <div className="absolute left-0 top-12 z-50 w-68 rounded-2xl bg-white border-2 border-amber-300 shadow-2xl p-2 space-y-1">
-                {/* Jamr Plus VIP Entry */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    SoundFX.playClick();
-                    setShowMoreMenu(false);
-                    onOpenPlusModal();
-                  }}
-                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-gradient-to-l from-[#1E1409] to-[#110C06] text-amber-300 text-xs font-black cursor-pointer shadow-sm"
-                >
-                  <span className="flex items-center gap-2">
-                    <Crown className="w-4 h-4 text-amber-400" />
-                    <span>جَمْر بلس 👑</span>
-                  </span>
-                  <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-400 text-[#140D05] font-black">
-                    {hasPlus ? 'مفعّل ✅' : '٢ ريال / سنة'}
-                  </span>
-                </button>
+                {/* Unlocked Bonus Studio & TV Cast (hidden unless pls1 unlocked) */}
+                {hasPlus && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        SoundFX.playClick();
+                        setShowMoreMenu(false);
+                        onOpenPlusModal();
+                      }}
+                      className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-gradient-to-l from-[#1E1409] to-[#110C06] text-amber-300 text-xs font-black cursor-pointer shadow-sm"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Crown className="w-4 h-4 text-amber-400" />
+                        <span>تخصيص الألوان والأنميشن ✨</span>
+                      </span>
+                      <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-400 text-[#140D05] font-black">
+                        مفعّل ✅
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        SoundFX.playClick();
+                        setShowMoreMenu(false);
+                        onOpenTvCast();
+                      }}
+                      className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-[#FFF8EE] text-[#23140E] text-xs font-black cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2">
+                        <Tv className="w-4 h-4 text-amber-600" />
+                        <span>العرض على التلفاز 📺</span>
+                      </span>
+                    </button>
+                  </>
+                )}
 
                 {/* Optional Account Login / Register */}
                 <button
@@ -426,26 +430,7 @@ export const Header: React.FC<HeaderProps> = ({
                     <span>{accountSession ? 'حسابي' : 'تسجيل الدخول (اختياري)'}</span>
                   </span>
                   <span className="text-[10px] text-[#6B4E40] truncate max-w-[100px]">
-                    {accountSession ? accountSession.email : 'لحفظ أموالك'}
-                  </span>
-                </button>
-
-                {/* TV Cast Screen */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    SoundFX.playClick();
-                    setShowMoreMenu(false);
-                    onOpenTvCast();
-                  }}
-                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-[#FFF8EE] text-[#23140E] text-xs font-black cursor-pointer"
-                >
-                  <span className="flex items-center gap-2">
-                    <Tv className="w-4 h-4 text-amber-600" />
-                    <span>العرض على التلفاز 📺</span>
-                  </span>
-                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-100 text-amber-900">
-                    PLUS
+                    {accountSession ? accountSession.email : 'لحفظ حسابك'}
                   </span>
                 </button>
 

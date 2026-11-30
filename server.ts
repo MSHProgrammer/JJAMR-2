@@ -810,20 +810,25 @@ function isMatchingAdminPassword(submitted: string): boolean {
 }
 
 app.post('/api/cheats/redeem', (req, res) => {
-  const rawCode = normalizeDigits(String(req.body?.code || '').trim());
+  const result = redeemCheatOnServer((req.body || {}) as Record<string, unknown>);
+  return res.status(result.status).json(result.json);
+});
+
+function redeemCheatOnServer(body: Record<string, unknown>): { status: number; json: Record<string, unknown> } {
+  const rawCode = normalizeDigits(String(body?.code || '').trim());
   if (!rawCode) {
-    return res.status(400).json({ ok: false, error: 'أدخل الكود السري أولاً.' });
+    return { status: 400, json: { ok: false, error: 'أدخل الكود السري أولاً.' } };
   }
 
-  if (isMatchingAdminPassword(rawCode)) {
-    const token = crypto.randomBytes(32).toString('hex');
-    adminTokens.set(token, Date.now() + 12 * 60 * 60 * 1000);
-    return res.json({
-      ok: true,
-      kind: 'admin',
-      token,
-      message: 'تم فتح لوحة إدارة جَمْر السرية بنجاح!',
-    });
+  if (rawCode.toLowerCase() === 'pls1') {
+    return {
+      status: 200,
+      json: {
+        ok: true,
+        kind: 'plus_unlock',
+        message: 'تم تفعيل جميع الميزات الإضافية بنجاح! ✨',
+      },
+    };
   }
 
   const cheats = dataStore.cheatCodes || [];
@@ -832,7 +837,7 @@ app.post('/api/cheats/redeem', (req, res) => {
   );
 
   if (!match) {
-    return res.status(404).json({ ok: false, error: 'الكود السري غير صحيح أو معطّل.' });
+    return { status: 404, json: { ok: false, error: 'الكود السري غير صحيح أو معطّل.' } };
   }
 
   match.usageCount = (match.usageCount || 0) + 1;
@@ -846,43 +851,51 @@ app.post('/api/cheats/redeem', (req, res) => {
     badge: '✨',
   };
 
-  return res.json({
-    ok: true,
-    kind: 'cheat',
-    cheat: match,
-    effect,
-    message: `تم تفعيل كود «${match.code}»: ${effect.title}!`,
-  });
-});
+  return {
+    status: 200,
+    json: {
+      ok: true,
+      kind: 'cheat',
+      cheat: match,
+      effect,
+      message: `تم تفعيل كود «${match.code}»: ${effect.title}!`,
+    },
+  };
+}
 
-app.post('/api/users/register', (req, res) => {
-  const username = normalizeUsername(req.body?.username);
-  const playerId = sanitizeText(String(req.body?.playerId || ''), 80);
-  const displayName = sanitizeText(String(req.body?.displayName || 'لاعب جَمْر'), 30) || 'لاعب جَمْر';
-  const avatar = sanitizeAvatarPayload(req.body?.avatar, 'char_01');
-  const avatarBg = sanitizeText(String(req.body?.avatarBg || ''), 32) || undefined;
-  const isPlus = Boolean(req.body?.isPlus);
-  const plusGlow = req.body?.plusGlow && typeof req.body.plusGlow === 'object'
-    ? (req.body.plusGlow as PlusGlowConfig)
-    : undefined;
-  const plusTitle = req.body?.plusTitle ? sanitizeText(String(req.body.plusTitle), 40) : undefined;
-  const plusFrame = req.body?.plusFrame ? sanitizeText(String(req.body.plusFrame), 24) : undefined;
-  const plusAnimation = req.body?.plusAnimation ? sanitizeText(String(req.body.plusAnimation), 48) : undefined;
+function registerUserOnServer(body: Record<string, unknown>): { status: number; json: Record<string, unknown> } {
+  const username = normalizeUsername(body?.username);
+  const playerId = sanitizeText(String(body?.playerId || ''), 80);
+  const displayName = sanitizeText(String(body?.displayName || 'لاعب جَمْر'), 30) || 'لاعب جَمْر';
+  const avatar = sanitizeAvatarPayload(body?.avatar, 'char_01');
+  const avatarBg = sanitizeText(String(body?.avatarBg || ''), 32) || undefined;
+  const isPlus = Boolean(body?.isPlus);
+  const plusGlow =
+    body?.plusGlow && typeof body.plusGlow === 'object' ? (body.plusGlow as PlusGlowConfig) : undefined;
+  const plusTitle = body?.plusTitle ? sanitizeText(String(body.plusTitle), 40) : undefined;
+  const plusFrame = body?.plusFrame ? sanitizeText(String(body.plusFrame), 24) : undefined;
+  const plusAnimation = body?.plusAnimation ? sanitizeText(String(body.plusAnimation), 48) : undefined;
 
   if (username.length < 1 || username.length > 20) {
-    return res.status(400).json({
-      ok: false,
-      error: 'يجب أن يكون اليوزر نيم بين 1 و 20 خانة (أحرف إنجليزية وأرقام و _ فقط).',
-    });
+    return {
+      status: 400,
+      json: {
+        ok: false,
+        error: 'يجب أن يكون اليوزر نيم بين 1 و 20 خانة (أحرف إنجليزية وأرقام و _ فقط).',
+      },
+    };
   }
 
   const users = (dataStore.users = dataStore.users || {});
   const existing = users[username];
   if (existing && existing.playerId && playerId && existing.playerId !== playerId) {
-    return res.status(409).json({
-      ok: false,
-      error: `اليوزر نيم @${username} محجوز ومستخدم لشخص آخر! اختر يوزر نيم غير مكرر.`,
-    });
+    return {
+      status: 409,
+      json: {
+        ok: false,
+        error: `اليوزر نيم @${username} محجوز ومستخدم لشخص آخر! اختر يوزر نيم غير مكرر.`,
+      },
+    };
   }
 
   const record: UserRecord = existing
@@ -922,12 +935,12 @@ app.post('/api/users/register', (req, res) => {
 
   users[username] = record;
   persistStore(dataStore);
-  return res.json({ ok: true, user: record });
-});
+  return { status: 200, json: { ok: true, user: record } };
+}
 
-app.post('/api/users/sync-presence', (req, res) => {
-  const username = normalizeUsername(req.body?.username);
-  if (!username || username.length > 20) return res.json({ ok: true });
+function syncPresenceOnServer(body: Record<string, unknown>): { status: number; json: Record<string, unknown> } {
+  const username = normalizeUsername(body?.username);
+  if (!username || username.length > 20) return { status: 200, json: { ok: true } };
   const users = (dataStore.users = dataStore.users || {});
   let u = users[username];
   let created = false;
@@ -935,16 +948,16 @@ app.post('/api/users/sync-presence', (req, res) => {
     created = true;
     u = {
       username,
-      playerId: sanitizeText(String(req.body?.playerId || `u_${Date.now().toString(36)}`), 80),
-      displayName: sanitizeText(String(req.body?.displayName || username), 30) || username,
-      avatar: sanitizeAvatarPayload(req.body?.avatar, 'char_01'),
-      avatarBg: sanitizeText(String(req.body?.avatarBg || ''), 32) || undefined,
+      playerId: sanitizeText(String(body?.playerId || `u_${Date.now().toString(36)}`), 80),
+      displayName: sanitizeText(String(body?.displayName || username), 30) || username,
+      avatar: sanitizeAvatarPayload(body?.avatar, 'char_01'),
+      avatarBg: sanitizeText(String(body?.avatarBg || ''), 32) || undefined,
       friends: [],
       incomingRequests: [],
       outgoingRequests: [],
       notifications: [],
-      isPlus: Boolean(req.body?.isPlus),
-      plusAnimation: req.body?.plusAnimation ? sanitizeText(String(req.body.plusAnimation), 48) : undefined,
+      isPlus: Boolean(body?.isPlus),
+      plusAnimation: body?.plusAnimation ? sanitizeText(String(body.plusAnimation), 48) : undefined,
       lastSeen: Date.now(),
     };
     users[username] = u;
@@ -952,29 +965,39 @@ app.post('/api/users/sync-presence', (req, res) => {
 
   u.lastSeen = Date.now();
   if (created) persistStore(dataStore);
-  if (req.body?.displayName) u.displayName = sanitizeText(String(req.body.displayName), 30) || u.displayName;
-  if (req.body?.avatar) u.avatar = sanitizeAvatarPayload(req.body.avatar, u.avatar);
-  if (req.body?.avatarBg) u.avatarBg = sanitizeText(String(req.body.avatarBg), 32);
-  if (req.body?.playerId) u.playerId = sanitizeText(String(req.body.playerId), 80);
-  if (req.body?.isPlus !== undefined) u.isPlus = Boolean(req.body.isPlus);
-  if (req.body?.plusGlow && typeof req.body.plusGlow === 'object') {
-    u.plusGlow = req.body.plusGlow as PlusGlowConfig;
+  if (body?.displayName) u.displayName = sanitizeText(String(body.displayName), 30) || u.displayName;
+  if (body?.avatar) u.avatar = sanitizeAvatarPayload(body.avatar, u.avatar);
+  if (body?.avatarBg) u.avatarBg = sanitizeText(String(body.avatarBg), 32);
+  if (body?.playerId) u.playerId = sanitizeText(String(body.playerId), 80);
+  if (body?.isPlus !== undefined) u.isPlus = Boolean(body.isPlus);
+  if (body?.plusGlow && typeof body.plusGlow === 'object') {
+    u.plusGlow = body.plusGlow as PlusGlowConfig;
   }
-  if (req.body?.plusTitle !== undefined) {
-    u.plusTitle = sanitizeText(String(req.body.plusTitle || ''), 40) || undefined;
+  if (body?.plusTitle !== undefined) {
+    u.plusTitle = sanitizeText(String(body.plusTitle || ''), 40) || undefined;
   }
-  if (req.body?.plusFrame !== undefined) {
-    u.plusFrame = sanitizeText(String(req.body.plusFrame || ''), 24) || undefined;
+  if (body?.plusFrame !== undefined) {
+    u.plusFrame = sanitizeText(String(body.plusFrame || ''), 24) || undefined;
   }
-  if (req.body?.plusAnimation !== undefined) {
-    u.plusAnimation = sanitizeText(String(req.body.plusAnimation || ''), 48) || undefined;
+  if (body?.plusAnimation !== undefined) {
+    u.plusAnimation = sanitizeText(String(body.plusAnimation || ''), 48) || undefined;
   }
-  if (req.body?.roomCode !== undefined) {
-    const rc = String(req.body.roomCode || '').trim().toUpperCase();
+  if (body?.roomCode !== undefined) {
+    const rc = String(body.roomCode || '').trim().toUpperCase();
     u.currentRoomCode = rc && rooms.has(rc) ? rc : null;
     u.currentGameId = rc && rooms.has(rc) ? rooms.get(rc)!.gameId : null;
   }
-  return res.json({ ok: true });
+  return { status: 200, json: { ok: true } };
+}
+
+app.post('/api/users/register', (req, res) => {
+  const result = registerUserOnServer((req.body || {}) as Record<string, unknown>);
+  return res.status(result.status).json(result.json);
+});
+
+app.post('/api/users/sync-presence', (req, res) => {
+  const result = syncPresenceOnServer((req.body || {}) as Record<string, unknown>);
+  return res.status(result.status).json(result.json);
 });
 
 // ---------------------------------------------------------------------------
@@ -1444,9 +1467,9 @@ function redeemAdminQrOrUsername(params: {
   avatarBg?: unknown;
 }): { ok: boolean; error?: string; status?: number; user?: UserRecord; reserved?: ReservedUsernameRecord } {
   const tokenStr = String(params.rawToken || '').trim();
+  const rawStr = String(params.rawUsername || '').trim();
   const parsedTokenFromRaw = (() => {
-    const rawStr = String(params.rawUsername || '').trim();
-    const m = rawStr.match(/[?&](?:claim_qr|qr_token)=([a-zA-Z0-9_-]{4,80})/i);
+    const m = rawStr.match(/[?&#](?:claim_qr|qr_token|token|qr)=([a-zA-Z0-9._=-]{4,180})/i);
     if (m?.[1]) return m[1];
     if (/^(?:jqr_|qr_)[a-zA-Z0-9_-]{4,80}$/i.test(rawStr)) return rawStr;
     return '';
@@ -1462,10 +1485,38 @@ function redeemAdminQrOrUsername(params: {
     reservedMatch = reservedList.find((r) => r.qrToken && r.qrToken === finalToken);
   }
 
+  const parsedJsonOrBase64Handle = (() => {
+    for (const candidate of [rawStr, finalToken]) {
+      if (!candidate) continue;
+      if (candidate.startsWith('{')) {
+        try {
+          const obj = JSON.parse(candidate) as Record<string, unknown>;
+          const u = normalizeUsername(obj.username || obj.assign_username || obj.handle);
+          if (u) return u;
+        } catch {
+          // ignore
+        }
+      }
+      if (/^[A-Za-z0-9+/=_-]{12,}$/.test(candidate) && !candidate.startsWith('jqr_')) {
+        try {
+          const decoded = Buffer.from(candidate.replace(/-/g, '+').replace(/_/g, '/'), 'base64').toString('utf8');
+          if (decoded.trim().startsWith('{')) {
+            const obj = JSON.parse(decoded) as Record<string, unknown>;
+            const u = normalizeUsername(obj.username || obj.assign_username || obj.handle);
+            if (u) return u;
+          }
+        } catch {
+          // ignore
+        }
+      }
+    }
+    return '';
+  })();
+
   const parsedHandleFromRaw = (() => {
-    const rawStr = String(params.rawUsername || '').trim();
-    const m = rawStr.match(/(?:assign_username|claim_username|admin_user|username|u)=([a-zA-Z0-9_]{1,20})/i);
+    const m = rawStr.match(/(?:assign_username|claim_username|admin_user|username|handle|user|u)=([a-zA-Z0-9_]{1,20})/i);
     if (m?.[1]) return normalizeUsername(m[1]);
+    if (parsedJsonOrBase64Handle) return parsedJsonOrBase64Handle;
     if (parsedTokenFromRaw) return '';
     return normalizeUsername(rawStr);
   })();
@@ -1476,7 +1527,7 @@ function redeemAdminQrOrUsername(params: {
       ok: false,
       status: 400,
       error: finalToken
-        ? 'كود/رابط QR الإداري غير صالح أو غير مسجّل في هذا الخادم.'
+        ? 'كود/رابط QR الإداري غير صالح أو لم تتم مزامنته من لوحة الإدارة مع الخادم بعد.'
         : 'اليوزر نيم غير صالح (1 إلى 20 حرف/رقم إنجليزي أو _).',
     };
   }
@@ -1782,7 +1833,7 @@ app.post('/api/bridge/plus/purchase', (req, res) => {
 
 app.post('/api/users/claim-admin-qr', (req, res) => {
   const result = redeemAdminQrOrUsername({
-    rawUsername: req.body?.username,
+    rawUsername: req.body?.username || req.body?.payload || req.body?.url,
     rawToken: req.body?.token || req.body?.qrToken || req.body?.claim_qr,
     playerId: req.body?.playerId,
     displayName: req.body?.displayName,
@@ -1795,15 +1846,15 @@ app.post('/api/users/claim-admin-qr', (req, res) => {
   return res.json({ ok: true, user: result.user, reserved: result.reserved });
 });
 
-app.get('/api/friends/state', (req, res) => {
-  const username = normalizeUsername(req.query.username);
+function getFriendsStateOnServer(rawUsername: unknown): { status: number; json: Record<string, unknown> } {
+  const username = normalizeUsername(rawUsername);
   if (!username) {
-    return res.json({ ok: true, registered: false, friends: [], incomingRequests: [], outgoingRequests: [], notifications: [] });
+    return { status: 200, json: { ok: true, registered: false, friends: [], incomingRequests: [], outgoingRequests: [], notifications: [] } };
   }
   const users = (dataStore.users = dataStore.users || {});
   const me = users[username];
   if (!me) {
-    return res.json({ ok: true, registered: false, friends: [], incomingRequests: [], outgoingRequests: [], notifications: [] });
+    return { status: 200, json: { ok: true, registered: false, friends: [], incomingRequests: [], outgoingRequests: [], notifications: [] } };
   }
 
   me.lastSeen = Date.now();
@@ -1830,52 +1881,55 @@ app.get('/api/friends/state', (req, res) => {
     };
   };
 
-  return res.json({
-    ok: true,
-    registered: true,
-    user: {
-      username: me.username,
-      displayName: me.displayName,
-      avatar: me.avatar,
-      avatarBg: me.avatarBg,
-      isPlus: me.isPlus,
-      plusGlow: me.plusGlow,
-      plusAnimation: me.plusAnimation,
-      dubXp: me.dubXp || 0,
-      dubTitles: me.dubTitles || [],
-      dubAchievements: me.dubAchievements || [],
+  return {
+    status: 200,
+    json: {
+      ok: true,
+      registered: true,
+      user: {
+        username: me.username,
+        displayName: me.displayName,
+        avatar: me.avatar,
+        avatarBg: me.avatarBg,
+        isPlus: me.isPlus,
+        plusGlow: me.plusGlow,
+        plusAnimation: me.plusAnimation,
+        dubXp: me.dubXp || 0,
+        dubTitles: me.dubTitles || [],
+        dubAchievements: me.dubAchievements || [],
+      },
+      friends: (me.friends || []).map(enrich),
+      incomingRequests: (me.incomingRequests || []).map(enrich),
+      outgoingRequests: (me.outgoingRequests || []).map(enrich),
+      notifications: me.notifications || [],
     },
-    friends: (me.friends || []).map(enrich),
-    incomingRequests: (me.incomingRequests || []).map(enrich),
-    outgoingRequests: (me.outgoingRequests || []).map(enrich),
-    notifications: me.notifications || [],
-  });
-});
+  };
+}
 
-app.post('/api/friends/request', (req, res) => {
-  const fromUsername = normalizeUsername(req.body?.fromUsername);
-  const targetUsername = normalizeUsername(req.body?.targetUsername);
+function requestFriendOnServer(body: Record<string, unknown>): { status: number; json: Record<string, unknown> } {
+  const fromUsername = normalizeUsername(body?.fromUsername);
+  const targetUsername = normalizeUsername(body?.targetUsername);
   const users = (dataStore.users = dataStore.users || {});
 
   if (!fromUsername || fromUsername.length > 20) {
-    return res.status(400).json({ ok: false, error: 'أنشئ يوزر نيم خاص بك أولاً في البطاقة أعلاه قبل إضافة الأصدقاء!' });
+    return { status: 400, json: { ok: false, error: 'أنشئ يوزر نيم خاص بك أولاً في البطاقة أعلاه قبل إضافة الأصدقاء!' } };
   }
 
   // Seamless auto-hydration if user had a local handle or session reset
   if (!users[fromUsername]) {
     users[fromUsername] = {
       username: fromUsername,
-      playerId: sanitizeText(String(req.body?.fromPlayerId || `u_${Date.now().toString(36)}`), 80),
-      displayName: sanitizeText(String(req.body?.fromDisplayName || fromUsername), 30) || fromUsername,
-      avatar: sanitizeAvatarPayload(req.body?.fromAvatar, 'char_01'),
-      avatarBg: sanitizeText(String(req.body?.fromAvatarBg || ''), 32) || undefined,
+      playerId: sanitizeText(String(body?.fromPlayerId || `u_${Date.now().toString(36)}`), 80),
+      displayName: sanitizeText(String(body?.fromDisplayName || fromUsername), 30) || fromUsername,
+      avatar: sanitizeAvatarPayload(body?.fromAvatar, 'char_01'),
+      avatarBg: sanitizeText(String(body?.fromAvatarBg || ''), 32) || undefined,
       friends: [],
       incomingRequests: [],
       outgoingRequests: [],
       notifications: [],
-      isPlus: Boolean(req.body?.fromIsPlus),
-      plusGlow: req.body?.fromPlusGlow && typeof req.body.fromPlusGlow === 'object' ? (req.body.fromPlusGlow as PlusGlowConfig) : undefined,
-      plusAnimation: req.body?.fromPlusAnimation ? sanitizeText(String(req.body.fromPlusAnimation), 48) : undefined,
+      isPlus: Boolean(body?.fromIsPlus),
+      plusGlow: body?.fromPlusGlow && typeof body.fromPlusGlow === 'object' ? (body.fromPlusGlow as PlusGlowConfig) : undefined,
+      plusAnimation: body?.fromPlusAnimation ? sanitizeText(String(body.fromPlusAnimation), 48) : undefined,
       lastSeen: Date.now(),
     };
   }
@@ -1918,17 +1972,17 @@ app.post('/api/friends/request', (req, res) => {
   }
 
   if (!targetUsername || !users[targetUsername]) {
-    return res.status(404).json({ ok: false, error: `لم يتم العثور على لاعب باليوزر نيم @${targetUsername || '؟'}. تأكد من كتابته أو اطلب من صديقك فتح صفحة الأصدقاء وتفعيل يوزر نيمه.` });
+    return { status: 404, json: { ok: false, error: `لم يتم العثور على لاعب باليوزر نيم @${targetUsername || '؟'}. تأكد من كتابته أو اطلب من صديقك فتح صفحة الأصدقاء وتفعيل يوزر نيمه.` } };
   }
   if (fromUsername === targetUsername) {
-    return res.status(400).json({ ok: false, error: 'لا يمكنك إضافة نفسك كصديق!' });
+    return { status: 400, json: { ok: false, error: 'لا يمكنك إضافة نفسك كصديق!' } };
   }
 
   const me = users[fromUsername];
   const target = users[targetUsername];
 
   if (me.friends.includes(targetUsername)) {
-    return res.status(400).json({ ok: false, error: `@${targetUsername} موجود بالفعل في قائمة أصدقائك.` });
+    return { status: 400, json: { ok: false, error: `@${targetUsername} موجود بالفعل في قائمة أصدقائك.` } };
   }
 
   // Mutual auto-accept: if target already sent an incoming request to me, accept immediately into friends list!
@@ -1950,11 +2004,14 @@ app.post('/api/friends/request', (req, res) => {
       createdAt: Date.now(),
     });
     persistStore(dataStore);
-    return res.json({
-      ok: true,
-      acceptedDirectly: true,
-      message: `تم قبول الصداقة مع @${targetUsername} وإضافته فوراً! 🎉`,
-    });
+    return {
+      status: 200,
+      json: {
+        ok: true,
+        acceptedDirectly: true,
+        message: `تم قبول الصداقة مع @${targetUsername} وإضافته فوراً! 🎉`,
+      },
+    };
   }
 
   if (!target.incomingRequests.includes(fromUsername)) {
@@ -1978,17 +2035,17 @@ app.post('/api/friends/request', (req, res) => {
   });
 
   persistStore(dataStore);
-  return res.json({ ok: true, message: `تم إرسال طلب الصداقة إلى @${targetUsername} ✅` });
-});
+  return { status: 200, json: { ok: true, message: `تم إرسال طلب الصداقة إلى @${targetUsername} ✅` } };
+}
 
-app.post('/api/friends/respond', (req, res) => {
-  const username = normalizeUsername(req.body?.username);
-  const fromUsername = normalizeUsername(req.body?.fromUsername);
-  const accept = Boolean(req.body?.accept);
+function respondFriendOnServer(body: Record<string, unknown>): { status: number; json: Record<string, unknown> } {
+  const username = normalizeUsername(body?.username);
+  const fromUsername = normalizeUsername(body?.fromUsername);
+  const accept = Boolean(body?.accept);
   const users = (dataStore.users = dataStore.users || {});
 
   if (!username) {
-    return res.status(400).json({ ok: false, error: 'يجب إنشاء يوزر نيم خاص بك أولاً لقبول طلبات الصداقة!' });
+    return { status: 400, json: { ok: false, error: 'يجب إنشاء يوزر نيم خاص بك أولاً لقبول طلبات الصداقة!' } };
   }
   if (!users[username]) {
     users[username] = {
@@ -2029,23 +2086,23 @@ app.post('/api/friends/respond', (req, res) => {
   }
 
   persistStore(dataStore);
-  return res.json({ ok: true });
-});
+  return { status: 200, json: { ok: true } };
+}
 
-app.post('/api/friends/invite-room', (req, res) => {
-  const fromUsername = normalizeUsername(req.body?.fromUsername);
-  const targetUsername = normalizeUsername(req.body?.targetUsername);
-  const roomCode = String(req.body?.roomCode || '').trim().toUpperCase();
+function inviteFriendRoomOnServer(body: Record<string, unknown>): { status: number; json: Record<string, unknown> } {
+  const fromUsername = normalizeUsername(body?.fromUsername);
+  const targetUsername = normalizeUsername(body?.targetUsername);
+  const roomCode = String(body?.roomCode || '').trim().toUpperCase();
   const users = (dataStore.users = dataStore.users || {});
   const me = users[fromUsername];
   const target = users[targetUsername];
   const room = rooms.get(roomCode);
 
   if (!me || !target) {
-    return res.status(404).json({ ok: false, error: 'تعذر العثور على اللاعب المستهدف.' });
+    return { status: 404, json: { ok: false, error: 'تعذر العثور على اللاعب المستهدف.' } };
   }
   if (!room) {
-    return res.status(404).json({ ok: false, error: 'الغرفة غير نشطة حالياً.' });
+    return { status: 404, json: { ok: false, error: 'الغرفة غير نشطة حالياً.' } };
   }
   const gameTitle = dataStore.games.find((g) => g.id === room.gameId)?.title || 'غرفة جَمْر';
 
@@ -2066,20 +2123,45 @@ app.post('/api/friends/invite-room', (req, res) => {
   });
 
   persistStore(dataStore);
-  return res.json({ ok: true, message: `تم إرسال دعوة الغرفة إلى @${targetUsername}` });
-});
+  return { status: 200, json: { ok: true, message: `تم إرسال دعوة الغرفة إلى @${targetUsername}` } };
+}
 
-app.post('/api/notifications/read', (req, res) => {
-  const username = normalizeUsername(req.body?.username);
-  const notificationId = req.body?.notificationId ? String(req.body.notificationId) : null;
+function markNotificationsReadOnServer(body: Record<string, unknown>): { status: number; json: Record<string, unknown> } {
+  const username = normalizeUsername(body?.username);
+  const notificationId = body?.notificationId ? String(body.notificationId) : null;
   const users = (dataStore.users = dataStore.users || {});
   const me = users[username];
-  if (!me) return res.json({ ok: true });
+  if (!me) return { status: 200, json: { ok: true } };
   me.notifications = (me.notifications || []).map((n) =>
     !notificationId || n.id === notificationId ? { ...n, read: true } : n
   );
   persistStore(dataStore);
-  return res.json({ ok: true });
+  return { status: 200, json: { ok: true } };
+}
+
+app.get('/api/friends/state', (req, res) => {
+  const result = getFriendsStateOnServer(req.query.username);
+  return res.status(result.status).json(result.json);
+});
+
+app.post('/api/friends/request', (req, res) => {
+  const result = requestFriendOnServer((req.body || {}) as Record<string, unknown>);
+  return res.status(result.status).json(result.json);
+});
+
+app.post('/api/friends/respond', (req, res) => {
+  const result = respondFriendOnServer((req.body || {}) as Record<string, unknown>);
+  return res.status(result.status).json(result.json);
+});
+
+app.post('/api/friends/invite-room', (req, res) => {
+  const result = inviteFriendRoomOnServer((req.body || {}) as Record<string, unknown>);
+  return res.status(result.status).json(result.json);
+});
+
+app.post('/api/notifications/read', (req, res) => {
+  const result = markNotificationsReadOnServer((req.body || {}) as Record<string, unknown>);
+  return res.status(result.status).json(result.json);
 });
 
 // ---------------------------------------------------------------------------
@@ -4420,6 +4502,54 @@ wss.on('connection', (ws) => {
         }
       }
       sendWs(ws, { type: 'bound_user', username: meta.username || null });
+      return;
+    }
+
+    if (type === 'ws_rpc') {
+      const rpcId = String(data.rpcId || '');
+      const action = String(data.action || '');
+      const payload = (data.payload && typeof data.payload === 'object' ? data.payload : {}) as Record<string, unknown>;
+      let result: { status: number; json: Record<string, unknown> } = {
+        status: 404,
+        json: { ok: false, error: 'Unsupported ws_rpc action' },
+      };
+      if (action === 'users_register') {
+        result = registerUserOnServer(payload);
+      } else if (action === 'users_sync_presence') {
+        result = syncPresenceOnServer(payload);
+      } else if (action === 'users_claim_admin_qr') {
+        const claim = redeemAdminQrOrUsername({
+          rawUsername: payload.username || payload.payload || payload.url,
+          rawToken: payload.token || payload.qrToken || payload.claim_qr,
+          playerId: payload.playerId,
+          displayName: payload.displayName,
+          avatar: payload.avatar,
+          avatarBg: payload.avatarBg,
+        });
+        result =
+          claim.ok && claim.user
+            ? { status: 200, json: { ok: true, user: claim.user, reserved: claim.reserved } }
+            : { status: claim.status || 400, json: { ok: false, error: claim.error || 'رمز اليوزر نيم غير صالح.' } };
+      } else if (action === 'friends_state') {
+        result = getFriendsStateOnServer(payload.username);
+      } else if (action === 'friends_request') {
+        result = requestFriendOnServer(payload);
+      } else if (action === 'friends_respond') {
+        result = respondFriendOnServer(payload);
+      } else if (action === 'friends_invite_room') {
+        result = inviteFriendRoomOnServer(payload);
+      } else if (action === 'notifications_read') {
+        result = markNotificationsReadOnServer(payload);
+      } else if (action === 'cheats_redeem') {
+        result = redeemCheatOnServer(payload);
+      }
+      sendWs(ws, {
+        type: 'ws_rpc_result',
+        rpcId,
+        ok: result.status >= 200 && result.status < 300,
+        status: result.status,
+        data: result.json,
+      });
       return;
     }
 

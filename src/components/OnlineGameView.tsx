@@ -16,7 +16,6 @@ import {
   QrCode,
   ScanLine,
   Tv,
-  Lock,
 } from 'lucide-react';
 import { AppNotification, BarrahCategory, DubMicScene, GameConfig, JamrPlusStatus, RoomState } from '../types/jamr';
 import { getOrCreateSessionPlayerId, JamrSocketClient, SocketStatus } from '../network/socketClient';
@@ -57,7 +56,6 @@ interface OnlineGameViewProps {
   onUpdatePlayerAvatar?: (avatarId: string) => void;
   onUpdatePlayerAvatarBg?: (bg: string) => void;
   onOpenAvatarCropper?: () => void;
-  onOpenPlusModal?: () => void;
   onOpenTvCast?: (roomCode?: string) => void;
   onClaimAdminUsername?: (usernameOrToken: string, qrToken?: string) => void;
   onPairTvCode?: (tvCode: string) => void;
@@ -86,7 +84,6 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
   onUpdatePlayerAvatar,
   onUpdatePlayerAvatarBg,
   onOpenAvatarCropper,
-  onOpenPlusModal,
   onOpenTvCast,
   onClaimAdminUsername,
   onPairTvCode,
@@ -985,7 +982,7 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
               <label className="text-xs font-bold text-[#5A3E32]">
-                اختر شخصيتك الكرتونية ({CHARACTER_AVATARS.length})
+                اختر شخصيتك الكرتونية ({CHARACTER_AVATARS.filter((c) => hasPlus || !c.isPlusOnly).length})
               </label>
               {hasPlus && onOpenAvatarCropper && (
                 <button
@@ -999,35 +996,23 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
               )}
             </div>
             <div className="grid grid-cols-5 gap-2 max-h-48 overflow-y-auto p-1">
-              {CHARACTER_AVATARS.map((char) => {
+              {CHARACTER_AVATARS.filter((char) => hasPlus || !char.isPlusOnly).map((char) => {
                 const active = avatar === char.id;
-                const locked = Boolean(char.isPlusOnly && !hasPlus);
                 const cleanLabel = char.name.trim();
                 return (
                   <button
                     key={char.id}
                     type="button"
                     onClick={() => {
-                      if (locked) {
-                        SoundFX.playClick();
-                        onOpenPlusModal?.();
-                        return;
-                      }
                       SoundFX.playTileSelect();
                       saveAvatar(char.id);
                     }}
-                    title={
-                      locked
-                        ? `${char.tagline} (خاص بجَمْر بلس 👑)`
-                        : cleanLabel
-                          ? `${cleanLabel} (${char.tagline})`
-                          : char.tagline
-                    }
+                    title={cleanLabel ? `${cleanLabel} (${char.tagline})` : char.tagline}
                     className={`relative p-1 rounded-xl flex flex-col items-center gap-0.5 cursor-pointer transition-all ${
                       active
                         ? 'bg-amber-50 ring-2 ring-orange-500 shadow-sm scale-105'
                         : 'bg-[#FFF8EE] border border-amber-200 hover:bg-amber-50'
-                    } ${locked ? 'opacity-65' : ''}`}
+                    }`}
                   >
                     <CharacterAvatar
                       avatarId={char.id}
@@ -1036,11 +1021,6 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
                       mood={active ? 'excited' : 'idle'}
                       interactive={false}
                     />
-                    {locked && (
-                      <span className="absolute top-0.5 left-0.5 w-3.5 h-3.5 rounded-full bg-[#1C140A] text-amber-300 flex items-center justify-center">
-                        <Lock className="w-2 h-2" />
-                      </span>
-                    )}
                     {cleanLabel && (
                       <span className="text-[9px] font-black text-[#23140E] truncate max-w-full">
                         {cleanLabel}

@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import confetti from 'canvas-confetti';
-import { KeyRound, Sparkles, X, CheckCircle2, Trash2, ExternalLink } from 'lucide-react';
+import { KeyRound, Sparkles, X, CheckCircle2, Trash2 } from 'lucide-react';
 import { SoundFX } from '../utils/soundFx';
 import { apiFetchJson } from '../utils/apiClient';
 import { loadLocalCheatCodes } from '../utils/localFallbackStore';
@@ -16,12 +16,7 @@ export interface ActiveCheatEntry {
 }
 
 const CHEATS_STORAGE_KEY = 'jamr_active_cheats_v1';
-const ADMIN_PORTAL_URL = 'https://aledara-jamr.vercel.app';
-const ADMIN_SECRET_PASS = '1100321';
-
-export function buildAdminPortalUrl(enteredCode: string): string {
-  return `${ADMIN_PORTAL_URL}/#code=${encodeURIComponent(enteredCode)}`;
-}
+const PLUS_SECRET_CODE = 'pls1';
 
 export function loadActiveCheats(): ActiveCheatEntry[] {
   try {
@@ -43,21 +38,19 @@ export function saveActiveCheats(list: ActiveCheatEntry[]): void {
 }
 
 interface SecretCodesModalProps {
-  onUnlockAdmin: (enteredCode: string, adminToken?: string) => void;
+  onUnlockPlus?: () => void;
   onCheatActivated?: (cheats: ActiveCheatEntry[]) => void;
   onClose: () => void;
 }
 
 export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
-  onUnlockAdmin,
+  onUnlockPlus,
   onCheatActivated,
   onClose,
 }) => {
   const [code, setCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const [portalRedirectUrl, setPortalRedirectUrl] = useState('');
-  const [verifiedAdminToken, setVerifiedAdminToken] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
   const [activeCheats, setActiveCheats] = useState<ActiveCheatEntry[]>(() => loadActiveCheats());
 
@@ -89,19 +82,13 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
     setCode('');
   };
 
-  const unlockAdminPortal = (enteredCode: string, token = '') => {
-    const cleanCode = enteredCode.trim();
-    if (cleanCode !== ADMIN_SECRET_PASS) {
-      SoundFX.playWrong();
-      setError('الكود السري غير صحيح أو معطّل.');
-      return;
-    }
+  const triggerPlusSecretUnlock = () => {
     SoundFX.playCorrect();
-    const targetUrl = buildAdminPortalUrl(cleanCode);
-    setPortalRedirectUrl(targetUrl);
-    setVerifiedAdminToken(token);
+    confetti({ particleCount: 95, spread: 80, origin: { y: 0.6 } });
     setError('');
-    setSuccessMsg('تم التحقق من رمز الإدارة! اختر لوحة الإدارة المباشرة لتصل تعديلاتك للموقع فوراً.');
+    setCode('');
+    setSuccessMsg('تم تفعيل جميع الميزات الإضافية بنجاح! ✨');
+    onUnlockPlus?.();
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -113,14 +100,17 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
     }
     setLoading(true);
     setError('');
-    setPortalRedirectUrl('');
-    setVerifiedAdminToken('');
     setSuccessMsg('');
+
+    if (trimmed.toLowerCase() === PLUS_SECRET_CODE) {
+      setLoading(false);
+      triggerPlusSecretUnlock();
+      return;
+    }
 
     const result = await apiFetchJson<{
       ok?: boolean;
-      kind?: 'admin' | 'cheat';
-      token?: string;
+      kind?: 'plus_unlock' | 'cheat';
       message?: string;
       error?: string;
       cheat?: { code?: string };
@@ -144,8 +134,8 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
         return;
       }
 
-      if (json.kind === 'admin' && trimmed === ADMIN_SECRET_PASS) {
-        unlockAdminPortal(trimmed, String(json.token || ''));
+      if (json.kind === 'plus_unlock') {
+        triggerPlusSecretUnlock();
         return;
       }
 
@@ -159,12 +149,6 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
         );
         return;
       }
-    }
-
-    // Exact 1100321 Admin pass fallback when server unreachable in static/iframe mode
-    if (trimmed === ADMIN_SECRET_PASS) {
-      unlockAdminPortal(trimmed, '');
-      return;
     }
 
     // Local cheat fallback
@@ -230,8 +214,6 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
               onChange={(e) => {
                 setCode(e.target.value);
                 setError('');
-                setPortalRedirectUrl('');
-                setVerifiedAdminToken('');
               }}
               placeholder="اكتب الكود هنا..."
               className="w-full rounded-xl bg-[#FFF8EE] border-2 border-amber-200 px-4 py-3 text-center text-base font-black tracking-wider text-[#23140E] focus:outline-none focus:border-orange-500"
@@ -240,30 +222,6 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
             {error && (
               <div className="rounded-xl bg-rose-50 border border-rose-200 px-3.5 py-2.5 text-xs font-bold text-rose-700 text-center">
                 {error}
-              </div>
-            )}
-
-            {/* Strict requirement: Admin portal controls ONLY render when exact password 1100321 was verified */}
-            {portalRedirectUrl && code.trim() === ADMIN_SECRET_PASS && (
-              <div className="rounded-2xl bg-amber-50 border-2 border-amber-300 px-3.5 py-3 text-xs font-bold text-amber-950 text-center space-y-2.5">
-                {verifiedAdminToken && (
-                  <button
-                    type="button"
-                    onClick={() => onUnlockAdmin(code.trim(), verifiedAdminToken)}
-                    className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-l from-[#1C140A] to-[#2B1B0E] border border-amber-400 text-amber-300 font-black text-xs inline-flex items-center justify-center gap-1.5 shadow cursor-pointer"
-                  >
-                    <span>فتح لوحة الإدارة المتصلة مباشرة بالموقع ⚡</span>
-                  </button>
-                )}
-                <a
-                  href={portalRedirectUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="w-full py-2.5 px-3 rounded-xl bg-gradient-to-l from-orange-500 to-amber-500 hover:brightness-105 text-white font-black text-xs inline-flex items-center justify-center gap-1.5 shadow-xs"
-                >
-                  <ExternalLink className="w-4 h-4" />
-                  <span>فتح موقع الإدارة الخارجي (aledara-jamr) ↗</span>
-                </a>
               </div>
             )}
 

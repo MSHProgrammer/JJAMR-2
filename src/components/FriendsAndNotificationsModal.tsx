@@ -12,7 +12,6 @@ import {
   X,
   XCircle,
   ExternalLink,
-  Crown,
 } from 'lucide-react';
 import { AppNotification, JamrPlusStatus } from '../types/jamr';
 import { CharacterAvatar } from './CharacterAvatar';
@@ -53,7 +52,6 @@ interface FriendsAndNotificationsModalProps {
   onClaimAdminPayload?: (rawOrUrl: string, token?: string) => Promise<{ ok: boolean; username?: string; error?: string }>;
   onNotificationsChange: (notifications: AppNotification[]) => void;
   onJoinRoomDirect: (roomCode: string) => void;
-  onOpenPlusOffer?: (reason?: string) => void;
   onClose: () => void;
 }
 
@@ -70,7 +68,6 @@ export const FriendsAndNotificationsModal: React.FC<FriendsAndNotificationsModal
   onClaimAdminPayload,
   onNotificationsChange,
   onJoinRoomDirect,
-  onOpenPlusOffer,
   onClose,
 }) => {
   const [tab, setTab] = useState<'friends' | 'notifications'>(initialTab);
@@ -82,13 +79,14 @@ export const FriendsAndNotificationsModal: React.FC<FriendsAndNotificationsModal
   const [handleSuccess, setHandleSuccess] = useState('');
 
   const [searchUsername, setSearchUsername] = useState('');
-  const [friendMsg, setFriendMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [friendMsg, setFriendMsg] = useState<{ ok: boolean; text: string; needsStandaloneTab?: boolean } | null>(null);
   const [loadingAction, setLoadingAction] = useState(false);
 
   const [friends, setFriends] = useState<FriendSummary[]>([]);
   const [incoming, setIncoming] = useState<FriendSummary[]>([]);
   const [outgoing, setOutgoing] = useState<FriendSummary[]>([]);
   const [registered, setRegistered] = useState(Boolean(username));
+  const [showHandleEditor, setShowHandleEditor] = useState(!username);
   const [offlineNotice, setOfflineNotice] = useState(false);
 
   const hasPlus = isPlusActive(plusStatus);
@@ -229,9 +227,6 @@ export const FriendsAndNotificationsModal: React.FC<FriendsAndNotificationsModal
       setRegistered(true);
       setHandleSuccess(`تم توثيق اليوزر نيم الفريد الخاص بك: @${cleaned} 🎉`);
       void fetchFriendsState(cleaned);
-      if (cleaned.length >= 1 && cleaned.length <= 10 && !hasPlus && onOpenPlusOffer) {
-        onOpenPlusOffer(`يوزرك القصير المميز @${cleaned} (${cleaned.length} خانات) يؤهلك لعرض جَمْر بلس الحصري (٢ ريال فقط / سنة كاملة)! 👑`);
-      }
       return { ok: true, username: cleaned };
     }
 
@@ -267,6 +262,7 @@ export const FriendsAndNotificationsModal: React.FC<FriendsAndNotificationsModal
       setHandleError(outcome.error || 'تعذر حفظ اليوزر نيم.');
     } else {
       SoundFX.playCorrect();
+      setShowHandleEditor(false);
     }
   };
 
@@ -329,7 +325,8 @@ export const FriendsAndNotificationsModal: React.FC<FriendsAndNotificationsModal
       SoundFX.playWrong();
       setFriendMsg({
         ok: false,
-        text: 'المتصفح يمنع إرسال الطلب للخادم من داخل الإطار المضمّن — افتح المنصة في تبويب مستقل بالزر أعلاه.',
+        needsStandaloneTab: true,
+        text: 'المتصفح داخل الإطار المضمّن حظر الاتصال بالخادم — اضغط الزر بالأسفل لفتح المنصة في تبويب مستقل ثم أعد الإضافة.',
       });
       return;
     }
@@ -507,13 +504,22 @@ export const FriendsAndNotificationsModal: React.FC<FriendsAndNotificationsModal
                 </span>
               </div>
               {registered && (
-                <span className="text-[11px] font-black text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">
-                  موثّق وفريد ✅
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="text-[11px] font-black text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">
+                    موثّق وفريد ✅
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setShowHandleEditor((v) => !v)}
+                    className="text-[10px] font-black text-orange-700 bg-white border border-amber-300 px-2.5 py-0.5 rounded-full hover:bg-amber-50 cursor-pointer"
+                  >
+                    {showHandleEditor ? 'إخفاء' : 'تغيير / لصق كود إدارة'}
+                  </button>
+                </div>
               )}
             </div>
 
-            {!registered && (
+            {(!registered || showHandleEditor) && (
               <form onSubmit={handleRegisterUsername} className="space-y-2">
                 <div className="flex flex-col sm:flex-row gap-2">
                   <div className="relative flex-1">
@@ -547,43 +553,6 @@ export const FriendsAndNotificationsModal: React.FC<FriendsAndNotificationsModal
             )}
             {handleError && <p className="text-xs font-bold text-rose-700">{handleError}</p>}
             {handleSuccess && <p className="text-xs font-bold text-emerald-700">{handleSuccess}</p>}
-
-            {/* Live Jamr Plus Promo triggered immediately whenever username length is 1 to 10 characters */}
-            {((handleInput.trim().length >= 1 && handleInput.trim().length <= 10) ||
-              (username && username.length >= 1 && username.length <= 10)) &&
-              !isPlusActive(plusStatus) && (
-                <div className="rounded-2xl bg-gradient-to-l from-[#1C140A] via-[#120D06] to-[#1D1508] border-2 border-amber-400/75 p-3.5 flex flex-wrap items-center justify-between gap-3 text-amber-50 shadow-lg">
-                  <div className="flex items-center gap-3 min-w-0">
-                    <img
-                      src="/assets/aistudio/________________________1ae37580.png"
-                      alt="جَمْر بلس"
-                      className="w-12 h-12 rounded-xl object-cover border border-amber-400 shrink-0"
-                    />
-                    <div className="min-w-0">
-                      <div className="text-xs font-black text-amber-300 flex items-center gap-1.5">
-                        <Crown className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                        <span>عرض جَمْر بلس لأصحاب اليوزرات المميزة (١–١٠ أحرف) ✨</span>
-                      </div>
-                      <p className="text-[11px] text-amber-100/80 mt-0.5">
-                        افتح 50 شخصية جديدة، 10 حزم ألوان للموقع بالكامل، صورة من الاستوديو، التوهج، والبث على التلفاز بـ{' '}
-                        <span className="font-black text-amber-300">ريالين فقط لمدة سنة كاملة!</span>
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      SoundFX.playClick();
-                      onOpenPlusOffer?.(
-                        `بما أن يوزرك مكون من ${(handleInput.trim() || username).length} خانات، احصل على اشتراك جَمْر بلس الكامل بريالين فقط لمدة سنة! 👑`
-                      );
-                    }}
-                    className="px-3.5 py-2 rounded-xl bg-gradient-to-l from-amber-400 to-orange-500 text-[#140D05] text-xs font-black shrink-0 cursor-pointer shadow"
-                  >
-                    اشترك الآن (٢ ريال) 👑
-                  </button>
-                </div>
-              )}
           </div>
 
           {tab === 'friends' ? (
@@ -622,13 +591,26 @@ export const FriendsAndNotificationsModal: React.FC<FriendsAndNotificationsModal
                   </button>
                 </div>
                 {friendMsg && (
-                  <p
-                    className={`text-xs font-bold ${
-                      friendMsg.ok ? 'text-emerald-700' : 'text-rose-700'
+                  <div
+                    className={`rounded-xl p-2.5 text-xs font-bold space-y-2 ${
+                      friendMsg.ok
+                        ? 'bg-emerald-50 border border-emerald-200 text-emerald-700'
+                        : 'bg-rose-50 border border-rose-200 text-rose-700'
                     }`}
                   >
-                    {friendMsg.text}
-                  </p>
+                    <p>{friendMsg.text}</p>
+                    {friendMsg.needsStandaloneTab && typeof window !== 'undefined' && (
+                      <a
+                        href={window.location.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white font-black text-[11px] shadow-xs"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        <span>افتح المنصة في تبويب مستقل الآن ↗</span>
+                      </a>
+                    )}
+                  </div>
                 )}
               </form>
 

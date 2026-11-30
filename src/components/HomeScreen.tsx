@@ -12,7 +12,6 @@ import {
   Play,
   ArrowLeft,
   Sparkles,
-  Lock,
   Crown,
   Tv,
   Camera,
@@ -233,29 +232,33 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <span>تغيير الشخصية والخلفية</span>
               </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  SoundFX.playClick();
-                  onOpenPlusModal();
-                }}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-l from-[#1C140A] to-[#0F0A06] border border-amber-400/70 text-amber-300 text-xs sm:text-sm font-black cursor-pointer shadow-sm hover:brightness-110 transition"
-              >
-                <Crown className="w-4 h-4 text-amber-400" />
-                <span>{hasPlus ? 'تخصيص جَمْر بلس 👑' : 'جَمْر بلس ٢ ريال/سنة'}</span>
-              </button>
+              {hasPlus && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      SoundFX.playClick();
+                      onOpenPlusModal();
+                    }}
+                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-l from-[#1C140A] to-[#0F0A06] border border-amber-400/70 text-amber-300 text-xs sm:text-sm font-black cursor-pointer shadow-sm hover:brightness-110 transition"
+                  >
+                    <Crown className="w-4 h-4 text-amber-400" />
+                    <span>تخصيص الألوان والأنميشن ✨</span>
+                  </button>
 
-              <button
-                type="button"
-                onClick={() => {
-                  SoundFX.playClick();
-                  onOpenTvCast();
-                }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-amber-50 border border-amber-200 text-xs sm:text-sm font-extrabold text-[#23140E] cursor-pointer shadow-xs transition-colors"
-              >
-                <Tv className="w-4 h-4 text-orange-500" />
-                <span>العرض على التلفاز</span>
-              </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      SoundFX.playClick();
+                      onOpenTvCast();
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-amber-50 border border-amber-200 text-xs sm:text-sm font-extrabold text-[#23140E] cursor-pointer shadow-xs transition-colors"
+                  >
+                    <Tv className="w-4 h-4 text-orange-500" />
+                    <span>العرض على التلفاز</span>
+                  </button>
+                </>
+              )}
 
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="px-3 py-2 rounded-xl bg-white/80 border border-amber-200 text-xs font-black text-orange-700">
@@ -273,7 +276,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             {showAvatarDrawer && (
               <div className="p-4 rounded-2xl bg-white/95 border-2 border-amber-300 shadow-lg space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-black text-[#23140E]">
-                  <span>اختر شخصيتك الكرتونية (15 مجانية + 50 بلس):</span>
+                  <span>اختر شخصيتك الكرتونية:</span>
                   <div className="flex items-center gap-2">
                     {hasPlus && onOpenAvatarCropper && (
                       <button
@@ -289,28 +292,22 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   </div>
                 </div>
                 <div className="grid grid-cols-5 sm:grid-cols-8 gap-2 max-h-56 overflow-y-auto p-1">
-                  {CHARACTER_AVATARS.map((char) => {
-                    const locked = Boolean(char.isPlusOnly && !hasPlus);
+                  {CHARACTER_AVATARS.filter((char) => hasPlus || !char.isPlusOnly).map((char) => {
                     return (
                       <button
                         key={char.id}
                         type="button"
                         onClick={() => {
-                          if (locked) {
-                            SoundFX.playClick();
-                            onOpenPlusModal();
-                            return;
-                          }
                           SoundFX.playTileSelect();
                           onUpdatePlayerAvatar(char.id);
                           triggerReaction('excited', 'تم اختيار شخصيتك! 🎉', 2200);
                         }}
-                        title={locked ? `${char.tagline} (خاص بجَمْر بلس 👑)` : char.tagline}
+                        title={char.tagline}
                         className={`relative flex items-center justify-center p-1.5 rounded-xl cursor-pointer transition-all ${
                           playerAvatar === char.id
                             ? 'bg-amber-50 ring-2 ring-orange-500 scale-105'
                             : 'hover:bg-[#FFF8EE]'
-                        } ${locked ? 'opacity-65' : ''}`}
+                        }`}
                       >
                         <CharacterAvatar
                           avatarId={char.id}
@@ -318,11 +315,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                           size={42}
                           interactive={false}
                         />
-                        {locked && (
-                          <span className="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-[#1C140A] text-amber-300 flex items-center justify-center">
-                            <Lock className="w-2.5 h-2.5" />
-                          </span>
-                        )}
                       </button>
                     );
                   })}

@@ -2,8 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Cast,
   CheckCircle2,
-  Crown,
-  Lock,
   Mail,
   Monitor,
   Play,
@@ -31,7 +29,6 @@ interface TvCastModalProps {
   plusStatus: JamrPlusStatus;
   playerName: string;
   username?: string;
-  onOpenPlusModal: () => void;
   onClose: () => void;
 }
 
@@ -43,7 +40,6 @@ export const TvCastModal: React.FC<TvCastModalProps> = ({
   plusStatus,
   playerName,
   username,
-  onOpenPlusModal,
   onClose,
 }) => {
   const hasPlus = isPlusActive(plusStatus);
@@ -264,9 +260,6 @@ export const TvCastModal: React.FC<TvCastModalProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-lg font-black text-amber-300">وضع العرض على شاشة التلفاز 📺</h2>
-                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-400 text-[#140E07]">
-                  PLUS VIP
-                </span>
               </div>
               <p className="text-[11px] text-amber-200/75">
                 اعرض ألعاب المجلس ونتائج الغرفة مباشرة بدقة فائقة على التلفاز الذكي
@@ -313,27 +306,6 @@ export const TvCastModal: React.FC<TvCastModalProps> = ({
 
         {/* Body */}
         <div className="p-5 sm:p-6 overflow-y-auto space-y-6 flex-1">
-          {!hasPlus && (
-            <div className="rounded-2xl bg-gradient-to-l from-amber-500/20 to-orange-500/15 border border-amber-400/50 p-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 text-xs text-amber-100">
-                <Lock className="w-5 h-5 text-amber-400 shrink-0" />
-                <span>
-                  بث الألعاب على شاشة التلفاز من مزايا <span className="font-black text-amber-300">جَمْر بلس</span> (ريالان فقط لسنة كاملة). يمكنك فتحه الآن!
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  onClose();
-                  onOpenPlusModal();
-                }}
-                className="px-4 py-2 rounded-xl bg-gradient-to-l from-amber-400 to-orange-500 text-[#140D05] text-xs font-black inline-flex items-center gap-1.5 cursor-pointer"
-              >
-                <Crown className="w-4 h-4" />
-                <span>اشترك في جَمْر بلس (٢ ريال)</span>
-              </button>
-            </div>
-          )}
 
           {tab === 'tv_display' ? (
             liveRoom && tvSession?.castingActive ? (
