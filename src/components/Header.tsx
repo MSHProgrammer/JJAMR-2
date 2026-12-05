@@ -17,6 +17,8 @@ import {
   Crown,
   LogIn,
   Tv,
+  GraduationCap,
+  Radio,
 } from 'lucide-react';
 import { SoundFX } from '../utils/soundFx';
 import { JamrFlameLogo, FestiveGarlandStrip } from './FestiveDecor';
@@ -57,6 +59,10 @@ interface HeaderProps {
   onOpenSecretCodes: () => void;
   onOpenQrGenerator: () => void;
   onOpenReport: () => void;
+  eduMode?: boolean;
+  onRemoveEduMode?: () => void;
+  liveUnlocked?: boolean;
+  onOpenJamrLive?: () => void;
 }
 
 const ThreeStackedArrowsIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
@@ -102,6 +108,10 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenSecretCodes,
   onOpenQrGenerator,
   onOpenReport,
+  eduMode = false,
+  onRemoveEduMode,
+  liveUnlocked = false,
+  onOpenJamrLive,
 }) => {
   const [editingName, setEditingName] = useState(false);
   const [showAvatarMenu, setShowAvatarMenu] = useState(false);
@@ -377,6 +387,46 @@ export const Header: React.FC<HeaderProps> = ({
             <>
               <div className="fixed inset-0 z-40" onClick={() => setShowMoreMenu(false)} />
               <div className="absolute left-0 top-12 z-50 w-68 rounded-2xl bg-white border-2 border-amber-300 shadow-2xl p-2 space-y-1">
+                {eduMode && onRemoveEduMode && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      SoundFX.playClick();
+                      setShowMoreMenu(false);
+                      onRemoveEduMode();
+                    }}
+                    className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-gradient-to-l from-emerald-600 to-green-600 hover:from-emerald-500 hover:to-green-500 text-white text-xs font-black cursor-pointer shadow-sm"
+                  >
+                    <span className="flex items-center gap-2">
+                      <GraduationCap className="w-4 h-4 text-emerald-100" />
+                      <span>إزالة الوضع التعليمي</span>
+                    </span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/20 text-white font-black">
+                      الرجوع للعادي
+                    </span>
+                  </button>
+                )}
+
+                {liveUnlocked && onOpenJamrLive && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      SoundFX.playClick();
+                      setShowMoreMenu(false);
+                      onOpenJamrLive();
+                    }}
+                    className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-[#09090D] hover:bg-[#14141F] border border-zinc-800 text-white text-xs font-black cursor-pointer shadow-sm"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Radio className="w-4 h-4 text-[#FF0050]" />
+                      <span>جَمْر لايف (بث تيك توك) 🔴</span>
+                    </span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#FF0050] text-white font-black">
+                      LIVE
+                    </span>
+                  </button>
+                )}
+
                 {/* Unlocked Bonus Studio & TV Cast (hidden unless pls1 unlocked) */}
                 {hasPlus && (
                   <>

@@ -28,8 +28,17 @@ import { AvatarCropperModal } from './components/AvatarCropperModal';
 import { SecretCodesModal, ActiveCheatEntry, loadActiveCheats } from './components/SecretCodesModal';
 import { FriendsAndNotificationsModal } from './components/FriendsAndNotificationsModal';
 import { RoomQrModal } from './components/RoomQrModal';
+import { JamrLiveStudio } from './components/JamrLiveStudio';
 import { CharacterReactionProvider } from './context/CharacterReactionContext';
-import { applyThemeConfig, DEFAULT_THEME, loadThemeConfig } from './utils/themeManager';
+import {
+  applyThemeConfig,
+  DEFAULT_THEME,
+  loadEduMode,
+  loadLiveModeUnlocked,
+  loadThemeConfig,
+  saveEduMode,
+  saveLiveModeUnlocked,
+} from './utils/themeManager';
 import {
   AccountSessionState,
   createDefaultPlusStatus,
@@ -58,7 +67,8 @@ import {
 type ViewMode =
   | { kind: 'home' }
   | { kind: 'offline'; game: GameConfig; matchKey: number }
-  | { kind: 'online'; tab: 'create' | 'join'; gameId?: string; roomCode?: string; matchKey: number };
+  | { kind: 'online'; tab: 'create' | 'join'; gameId?: string; roomCode?: string; matchKey: number }
+  | { kind: 'live'; overlayLiveId?: string };
 
 export default function App() {
   const [playerName, setPlayerName] = useState<string>(() => {
@@ -129,17 +139,29 @@ export default function App() {
   const [showQrGeneratorModal, setShowQrGeneratorModal] = useState(false);
   const [friendsModalTab, setFriendsModalTab] = useState<'friends' | 'notifications' | null>(null);
   const [maintenanceGame, setMaintenanceGame] = useState<GameConfig | null>(null);
+  const [eduMode, setEduMode] = useState<boolean>(() => loadEduMode());
+  const [liveUnlocked, setLiveUnlocked] = useState<boolean>(() => loadLiveModeUnlocked());
 
   const hasPlus = isPlusActive(plusStatus);
+  const visibleGames = eduMode ? [] : games;
 
-  // Apply custom CSS colors ONLY while Jamr Plus is active (otherwise keep classic JAMR palette)
+  // Apply custom CSS colors, Educational Green Mode, or Obsidian-Black Jamr Live theme
   useEffect(() => {
-    if (hasPlus) {
-      applyThemeConfig(loadThemeConfig());
-    } else {
-      applyThemeConfig(DEFAULT_THEME);
+    if (view.kind === 'live') {
+      document.documentElement.setAttribute('data-jamr-live', 'true');
+      document.documentElement.removeAttribute('data-jamr-edu');
+      document.documentElement.removeAttribute('data-jamr-themed');
+      return;
     }
-  }, [hasPlus]);
+    document.documentElement.removeAttribute('data-jamr-live');
+    if (eduMode) {
+      applyThemeConfig(DEFAULT_THEME, true);
+    } else if (hasPlus) {
+      applyThemeConfig(loadThemeConfig(), false);
+    } else {
+      applyThemeConfig(DEFAULT_THEME, false);
+    }
+  }, [hasPlus, eduMode, view.kind]);
 
   // Periodically sync account token & 1-year Plus expiration
   useEffect(() => {
@@ -436,6 +458,10 @@ export default function App() {
       if (assignUsernameParam || claimQrParam) {
         void handleClaimAdminUsername(assignUsernameParam || claimQrParam, claimQrParam || undefined);
       }
+      const liveOverlayParam = (params.get('liveOverlay') || '').trim().toUpperCase();
+      if (liveOverlayParam) {
+        setView({ kind: 'live', overlayLiveId: liveOverlayParam });
+      }
     } catch {
       // ignore URL parsing errors
     }
@@ -531,6 +557,66 @@ export default function App() {
     setShowPlusModal(true);
   };
 
+  const handleActivateEduMode = () => {
+    saveEduMode(true);
+    setEduMode(true);
+    setOnlineMatchActive(false);
+    setActiveRoomCode(null);
+    setView({ kind: 'home' });
+    SoundFX.playCorrect();
+    confetti({
+      particleCount: 85,
+      spread: 75,
+      origin: { y: 0.6 },
+      colors: ['#16A34A', '#10B981', '#22C55E', '#BBF7D0'],
+    });
+    handleIncomingNotification({
+      id: `edu_mode_on_${Date.now()}`,
+      type: 'system',
+      title: 'تم تفعيل الوضع التعليمي 🌿',
+      body: 'تغيّر مظهر المنصة إلى اللون الأخضر وتم إخفاء جميع الألعاب.',
+      createdAt: Date.now(),
+      read: false,
+    });
+  };
+
+  const handleRemoveEduMode = () => {
+    saveEduMode(false);
+    setEduMode(false);
+    SoundFX.playClick();
+    handleIncomingNotification({
+      id: `edu_mode_off_${Date.now()}`,
+      type: 'system',
+      title: 'تمت إزالة الوضع التعليمي ✨',
+      body: 'عادت المنصة والألعاب إلى وضعها العادي.',
+      createdAt: Date.now(),
+      read: false,
+    });
+  };
+
+  const handleActivateLiveMode = () => {
+    saveLiveModeUnlocked(true);
+    setLiveUnlocked(true);
+    setOnlineMatchActive(false);
+    setActiveRoomCode(null);
+    setView({ kind: 'live' });
+    SoundFX.playWin();
+    confetti({
+      particleCount: 95,
+      spread: 80,
+      origin: { y: 0.6 },
+      colors: ['#FF0050', '#00F2EA', '#FFFFFF'],
+    });
+    handleIncomingNotification({
+      id: `live_mode_on_${Date.now()}`,
+      type: 'system',
+      title: 'تم تفعيل جَمْر لايف 🔴',
+      body: 'اربط حسابك في تيك توك وابدأ ألعاب البث المباشر مع المتابعين!',
+      createdAt: Date.now(),
+      read: false,
+    });
+  };
+
   const openOfflineGame = (game: GameConfig) => {
     if (game.underMaintenance || !game.isActive) {
       setMaintenanceGame(game);
@@ -598,6 +684,10 @@ export default function App() {
           onOpenSecretCodes={() => setShowSecretCodesModal(true)}
           onOpenQrGenerator={() => setShowQrGeneratorModal(true)}
           onOpenReport={() => setShowReportModal(true)}
+          eduMode={eduMode}
+          onRemoveEduMode={handleRemoveEduMode}
+          liveUnlocked={liveUnlocked}
+          onOpenJamrLive={() => setView({ kind: 'live' })}
         />
 
         {/* Real-time Push Notification Toast */}
@@ -633,11 +723,12 @@ export default function App() {
         <main className="flex-1">
           {view.kind === 'home' && (
             <HomeScreen
-              games={games}
+              games={visibleGames}
               playerName={playerName || 'لاعب جَمْر'}
               playerAvatar={playerAvatar}
               playerAvatarBg={playerAvatarBg}
               plusStatus={plusStatus}
+              eduMode={eduMode}
               onUpdatePlayerName={handleSaveName}
               onUpdatePlayerAvatar={handleSaveAvatar}
               onUpdatePlayerAvatarBg={handleSaveAvatarBg}
@@ -721,7 +812,7 @@ export default function App() {
               onRoomCodeChange={setActiveRoomCode}
               onNotification={handleIncomingNotification}
               onCatalogUpdated={() => void fetchCatalogData()}
-              games={games}
+              games={visibleGames}
               barrahCategories={barrahCategories}
               onMatchStateChange={setOnlineMatchActive}
               onExit={() => {
@@ -729,6 +820,14 @@ export default function App() {
                 setActiveRoomCode(null);
                 setView({ kind: 'home' });
               }}
+            />
+          )}
+
+          {view.kind === 'live' && (
+            <JamrLiveStudio
+              hostPlayerId={getOrCreateSessionPlayerId()}
+              overlayLiveId={view.overlayLiveId}
+              onExit={() => setView({ kind: 'home' })}
             />
           )}
         </main>
@@ -752,7 +851,7 @@ export default function App() {
 
         {showRulesModal && (
           <HowToPlayModal
-            games={games}
+            games={visibleGames}
             initialGameId={view.kind === 'offline' ? view.game.id : undefined}
             onClose={() => setShowRulesModal(false)}
           />
@@ -760,7 +859,7 @@ export default function App() {
 
         {showReportModal && (
           <BugReportModal
-            games={games}
+            games={visibleGames}
             defaultReporterName={playerName}
             onClose={() => setShowReportModal(false)}
           />
@@ -825,6 +924,14 @@ export default function App() {
             onUnlockPlus={() => {
               setShowSecretCodesModal(false);
               void handleUnlockPlusViaCode();
+            }}
+            onActivateEduMode={() => {
+              setShowSecretCodesModal(false);
+              handleActivateEduMode();
+            }}
+            onActivateLiveMode={() => {
+              setShowSecretCodesModal(false);
+              handleActivateLiveMode();
             }}
             onCheatActivated={(updated) => setActiveCheats(updated)}
             onClose={() => setShowSecretCodesModal(false)}

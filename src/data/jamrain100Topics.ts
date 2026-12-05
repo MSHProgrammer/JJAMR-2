@@ -19,12 +19,48 @@ export const ALL_JAMRAIN_TOPIC_SPECS: JamrainTopicSpec[] = [
   ...RELIGION_TOPICS,
 ];
 
-export const DEFAULT_100_TOPICS: Topic[] = ALL_JAMRAIN_TOPIC_SPECS.slice(0, 100).map((spec) => ({
+export const WORLD_CUP_COVER_IMAGE = '/assets/aistudio/_____________________31_Oct_2026__3.35_pm_269b227a.png';
+
+export const TRANSPARENT_LOGO_TOPIC_IDS = new Set<string>([
+  'top_roshn_league',
+  'top_champions_league',
+  'top_basketball',
+  'top_f1',
+  'top_combat',
+  'top_olympics',
+  'top_spacetoon',
+  'top_animation',
+  'top_superheroes',
+  'top_youtube_creators',
+  'top_tech_devices',
+  'top_saudi_vision',
+  'top_fifa',
+  'top_minecraft',
+  'top_fortnite',
+  'top_gta',
+  'top_cod',
+  'top_pubg',
+  'top_playstation',
+  'top_nintendo',
+]);
+
+export function getDefaultTopicCoverImage(topicId: string): string | undefined {
+  if (topicId === 'top_world_cup') {
+    return WORLD_CUP_COVER_IMAGE;
+  }
+  if (TRANSPARENT_LOGO_TOPIC_IDS.has(topicId)) {
+    return `/assets/jamrain/${topicId}.png`;
+  }
+  return undefined;
+}
+
+export const DEFAULT_100_TOPICS: Topic[] = ALL_JAMRAIN_TOPIC_SPECS.map((spec) => ({
   id: spec.id,
   name: spec.name,
   category: spec.category,
   sectionId: spec.sectionId,
   icon: spec.icon,
+  coverImage: getDefaultTopicCoverImage(spec.id),
   illustrationKey: spec.id,
   description: `موضوع ${spec.name} ضمن قسم ${spec.category} — أسئلة حقيقية متدرجة الصعوبة (200 / 400 / 600)`,
 }));
@@ -32,7 +68,7 @@ export const DEFAULT_100_TOPICS: Topic[] = ALL_JAMRAIN_TOPIC_SPECS.slice(0, 100)
 export function buildDefaultJamrainQuestions(): Question[] {
   const result: Question[] = [];
 
-  ALL_JAMRAIN_TOPIC_SPECS.slice(0, 100).forEach((spec) => {
+  ALL_JAMRAIN_TOPIC_SPECS.forEach((spec) => {
     const tiers: Array<{ points: 200 | 400 | 600; items: JamrainTopicSpec['tier200'] }> = [
       { points: 200, items: spec.tier200 },
       { points: 400, items: spec.tier400 },

@@ -33,14 +33,33 @@ interface LifelinesState {
 
 const JamrainIllustration: React.FC<{ topic: Topic }> = ({ topic }) => {
   const customImg = topic.customImage || topic.coverImage;
-  if (customImg) {
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [customImg]);
+
+  if (customImg && !imgError) {
+    const isTransparentLogo = customImg.endsWith('.png') && customImg.includes('/assets/jamrain/');
     return (
-      <img
-        src={customImg}
-        alt={topic.name}
-        referrerPolicy="no-referrer"
-        className="w-full h-full object-cover"
-      />
+      <div
+        className={`relative w-full h-full overflow-hidden ${
+          isTransparentLogo
+            ? 'bg-gradient-to-br from-[#FFF9EE] via-white to-[#FFF3DF] flex items-center justify-center p-2.5'
+            : 'bg-[#FFF3DF]'
+        }`}
+      >
+        <img
+          src={customImg}
+          alt={topic.name}
+          loading="lazy"
+          referrerPolicy="no-referrer"
+          onError={() => setImgError(true)}
+          className={`w-full h-full transition-transform duration-300 group-hover:scale-105 ${
+            isTransparentLogo ? 'object-contain drop-shadow-xs' : 'object-cover object-center'
+          }`}
+        />
+      </div>
     );
   }
   return (
@@ -371,7 +390,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
                             }
                             setActiveSlotPtr({ team: grp.team, index: idx });
                           }}
-                          className={`p-2.5 rounded-xl border-2 text-center text-xs font-black transition-all cursor-pointer ${
+                          className={`p-2 rounded-xl border-2 text-center text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
                             isCurrent
                               ? 'border-[#FF6B00] bg-white text-[#FF6B00] shadow-sm'
                               : slot
@@ -379,7 +398,20 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
                                 : 'border-amber-200 bg-white text-[#6B4F5E]'
                           }`}
                         >
-                          {slot ? `${slot.icon || '🔥'} ${slot.name}` : `خانة ${idx + 1}`}
+                          {slot ? (
+                            <>
+                              {(slot.customImage || slot.coverImage) && (
+                                <img
+                                  src={slot.customImage || slot.coverImage}
+                                  alt={slot.name}
+                                  className="w-6 h-5 rounded object-contain bg-white/80 shrink-0 border border-emerald-300"
+                                />
+                              )}
+                              <span className="truncate">{slot.name}</span>
+                            </>
+                          ) : (
+                            `خانة ${idx + 1}`
+                          )}
                         </button>
                       );
                     })}
@@ -434,7 +466,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
                       SoundFX.playClick();
                       setStagedTopic(topic);
                     }}
-                    className={`relative rounded-2xl overflow-hidden border-2 transition-all cursor-pointer flex flex-col bg-white shadow-sm ${
+                    className={`group relative rounded-2xl overflow-hidden border-2 transition-all cursor-pointer flex flex-col bg-white shadow-sm ${
                       isPicked
                         ? 'opacity-40 border-[#10B981] cursor-not-allowed'
                         : isStaged
@@ -442,7 +474,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
                           : 'border-amber-200 hover:border-[#FF6B00]'
                     }`}
                   >
-                    <div className="h-24 w-full bg-[#FFF3DF]">
+                    <div className="aspect-[16/10] w-full bg-[#FFF3DF] overflow-hidden">
                       <JamrainIllustration topic={topic} />
                     </div>
                     <div className="bg-gradient-to-l from-[#FF6B00] to-[#E62E1B] px-2.5 py-2 text-center">
@@ -525,8 +557,8 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
                   </div>
 
                   {/* Center Comic Topic Card */}
-                  <div className="flex-1 rounded-2xl overflow-hidden border-2 border-[#24141D]/15 flex flex-col">
-                    <div className="flex-1 min-h-[115px] bg-[#FFF3DF]">
+                  <div className="group flex-1 rounded-2xl overflow-hidden border-2 border-[#24141D]/15 flex flex-col">
+                    <div className="flex-1 min-h-[128px] bg-[#FFF3DF] overflow-hidden">
                       <JamrainIllustration topic={topic} />
                     </div>
                     <div className="bg-gradient-to-l from-[#FF6B00] to-[#E62E1B] py-2 px-2 text-center">

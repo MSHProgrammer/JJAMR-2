@@ -64,9 +64,22 @@ export function loadLocalStoreSnapshot(): DataStoreSnapshot {
     ? overrides.games
     : DEFAULT_GAMES).filter((g) => g.id !== 'dub_mic');
 
+  const defaultTopicMap = new Map(DEFAULT_100_TOPICS.map((t) => [t.id, t]));
+  const topics = (
+    Array.isArray(overrides.topics) && overrides.topics.length > 0 ? overrides.topics : DEFAULT_100_TOPICS
+  ).map((topic) => {
+    const def = defaultTopicMap.get(topic.id);
+    if (!def) return topic;
+    const savedCover = typeof topic.coverImage === 'string' && topic.coverImage.trim() ? topic.coverImage : '';
+    return {
+      ...topic,
+      coverImage: !savedCover || savedCover.startsWith('/assets/') ? def.coverImage : savedCover,
+    };
+  });
+
   return {
     sections: Array.isArray(overrides.sections) && overrides.sections.length > 0 ? overrides.sections : DEFAULT_SECTIONS,
-    topics: Array.isArray(overrides.topics) && overrides.topics.length > 0 ? overrides.topics : DEFAULT_100_TOPICS,
+    topics,
     questions: Array.isArray(overrides.questions) && overrides.questions.length > 0 ? overrides.questions : buildDefault6000Questions(),
     games,
     barrahCategories:

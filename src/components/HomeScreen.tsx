@@ -42,6 +42,7 @@ interface HomeScreenProps {
   onSelectOnlineCreate: (gameId?: string) => void;
   onSelectOnlineJoin: () => void;
   onShowMaintenance: (game: GameConfig) => void;
+  eduMode?: boolean;
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
@@ -60,6 +61,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onSelectOnlineCreate,
   onSelectOnlineJoin,
   onShowMaintenance,
+  eduMode = false,
 }) => {
   const [filter, setFilter] = useState<'all' | 'offline' | 'online'>('all');
   const [editingHeroName, setEditingHeroName] = useState(false);
@@ -260,17 +262,19 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </>
               )}
 
-              <div className="flex items-center gap-2 flex-wrap">
-                <span className="px-3 py-2 rounded-xl bg-white/80 border border-amber-200 text-xs font-black text-orange-700">
-                  🎯 {games.length} ألعاب جماعية
-                </span>
-                <span className="px-3 py-2 rounded-xl bg-white/80 border border-amber-200 text-xs font-black text-amber-700">
-                  📚 1,200+ سؤال موثّق
-                </span>
-                <span className="px-3 py-2 rounded-xl bg-white/80 border border-emerald-200 text-xs font-black text-emerald-700">
-                  👥 حتى 100 لاعب بالغرفة
-                </span>
-              </div>
+              {!eduMode && (
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className="px-3 py-2 rounded-xl bg-white/80 border border-amber-200 text-xs font-black text-orange-700">
+                    🎯 {games.length} ألعاب جماعية
+                  </span>
+                  <span className="px-3 py-2 rounded-xl bg-white/80 border border-amber-200 text-xs font-black text-amber-700">
+                    📚 1,200+ سؤال موثّق
+                  </span>
+                  <span className="px-3 py-2 rounded-xl bg-white/80 border border-emerald-200 text-xs font-black text-emerald-700">
+                    👥 حتى 100 لاعب بالغرفة
+                  </span>
+                </div>
+              )}
             </div>
 
             {showAvatarDrawer && (
@@ -362,79 +366,81 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </div>
       </section>
 
-      {/* 3 Mode Selector Cards */}
-      <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <motion.button
-          whileHover={{ y: -3 }}
-          whileTap={{ scale: 0.99 }}
-          onClick={() => {
-            SoundFX.playTileSelect();
-            triggerReaction('picking_game', 'يلا أوفلاين! 📱', 2200);
-            setFilter('offline');
-            const firstOffline = games.find((g) => g.supportsOffline && g.isActive && !g.underMaintenance);
-            if (firstOffline) onSelectOfflineGame(firstOffline);
-          }}
-          className="text-right group rounded-2xl bg-white hover:bg-[#FFFDF9] border-2 border-amber-200/80 hover:border-amber-400 p-5 shadow-sm hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-4"
-        >
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-white shadow-md shadow-amber-500/20 shrink-0">
-              <Smartphone className="w-6 h-6" />
+      {/* 3 Mode Selector Cards (hidden when Educational Mode removes all games) */}
+      {!eduMode && (
+        <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <motion.button
+            whileHover={{ y: -3 }}
+            whileTap={{ scale: 0.99 }}
+            onClick={() => {
+              SoundFX.playTileSelect();
+              triggerReaction('picking_game', 'يلا أوفلاين! 📱', 2200);
+              setFilter('offline');
+              const firstOffline = games.find((g) => g.supportsOffline && g.isActive && !g.underMaintenance);
+              if (firstOffline) onSelectOfflineGame(firstOffline);
+            }}
+            className="text-right group rounded-2xl bg-white hover:bg-[#FFFDF9] border-2 border-amber-200/80 hover:border-amber-400 p-5 shadow-sm hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-4"
+          >
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-500 flex items-center justify-center text-white shadow-md shadow-amber-500/20 shrink-0">
+                <Smartphone className="w-6 h-6" />
+              </div>
+              <div>
+                <h2 className="text-base sm:text-lg font-black text-[#23140E]">اللعب أوفلاين (جهاز واحد)</h2>
+                <p className="text-xs text-[#6B4E40] font-readex mt-1">مرّر الجوال أو اعرض الشاشة في المجلس</p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-black text-[#23140E]">اللعب أوفلاين (جهاز واحد)</h2>
-              <p className="text-xs text-[#6B4E40] font-readex mt-1">مرّر الجوال أو اعرض الشاشة في المجلس</p>
-            </div>
-          </div>
-          <ArrowLeft className="w-5 h-5 text-amber-400 group-hover:text-orange-600 transition-colors shrink-0" />
-        </motion.button>
+            <ArrowLeft className="w-5 h-5 text-amber-400 group-hover:text-orange-600 transition-colors shrink-0" />
+          </motion.button>
 
-        <motion.button
-          whileHover={{ y: -3 }}
-          whileTap={{ scale: 0.99 }}
-          onClick={() => {
-            SoundFX.playTileSelect();
-            triggerReaction('picking_game', 'غرفة أونلاين! 🌐', 2200);
-            onSelectOnlineCreate('broken_tv');
-          }}
-          className="text-right group rounded-2xl bg-white hover:bg-[#FFFDF9] border-2 border-orange-200/80 hover:border-orange-400 p-5 shadow-sm hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-4"
-        >
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-500 to-red-500 flex items-center justify-center text-white shadow-md shadow-orange-500/20 shrink-0">
-              <Globe className="w-6 h-6" />
+          <motion.button
+            whileHover={{ y: -3 }}
+            whileTap={{ scale: 0.99 }}
+            onClick={() => {
+              SoundFX.playTileSelect();
+              triggerReaction('picking_game', 'غرفة أونلاين! 🌐', 2200);
+              onSelectOnlineCreate('broken_tv');
+            }}
+            className="text-right group rounded-2xl bg-white hover:bg-[#FFFDF9] border-2 border-orange-200/80 hover:border-orange-400 p-5 shadow-sm hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-4"
+          >
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-orange-500 to-red-500 flex items-center justify-center text-white shadow-md shadow-orange-500/20 shrink-0">
+                <Globe className="w-6 h-6" />
+              </div>
+              <div>
+                <h2 className="text-base sm:text-lg font-black text-[#23140E]">إنشاء غرفة أونلاين</h2>
+                <p className="text-xs text-[#6B4E40] font-readex mt-1">أنشئ غرفة فورية وشارك الرابط مع ربعك</p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-black text-[#23140E]">إنشاء غرفة أونلاين</h2>
-              <p className="text-xs text-[#6B4E40] font-readex mt-1">أنشئ غرفة فورية وشارك الرابط مع ربعك</p>
-            </div>
-          </div>
-          <ArrowLeft className="w-5 h-5 text-orange-400 group-hover:text-red-600 transition-colors shrink-0" />
-        </motion.button>
+            <ArrowLeft className="w-5 h-5 text-orange-400 group-hover:text-red-600 transition-colors shrink-0" />
+          </motion.button>
 
-        <motion.button
-          whileHover={{ y: -3 }}
-          whileTap={{ scale: 0.99 }}
-          onClick={() => {
-            SoundFX.playTileSelect();
-            triggerReaction('excited', 'ندخل برمز الدعوة! 🔑', 2200);
-            onSelectOnlineJoin();
-          }}
-          className="text-right group rounded-2xl bg-white hover:bg-[#FFFDF9] border-2 border-teal-200/80 hover:border-teal-400 p-5 shadow-sm hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-4"
-        >
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-500 flex items-center justify-center text-white shadow-md shadow-teal-500/20 shrink-0">
-              <KeyRound className="w-6 h-6" />
+          <motion.button
+            whileHover={{ y: -3 }}
+            whileTap={{ scale: 0.99 }}
+            onClick={() => {
+              SoundFX.playTileSelect();
+              triggerReaction('excited', 'ندخل برمز الدعوة! 🔑', 2200);
+              onSelectOnlineJoin();
+            }}
+            className="text-right group rounded-2xl bg-white hover:bg-[#FFFDF9] border-2 border-teal-200/80 hover:border-teal-400 p-5 shadow-sm hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-4"
+          >
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-teal-500 to-emerald-500 flex items-center justify-center text-white shadow-md shadow-teal-500/20 shrink-0">
+                <KeyRound className="w-6 h-6" />
+              </div>
+              <div>
+                <h2 className="text-base sm:text-lg font-black text-[#23140E]">الانضمام لغرفة برمز الدعوة</h2>
+                <p className="text-xs text-[#6B4E40] font-readex mt-1">أدخل كود الـ 6 خانات وادخل الجلسة فوراً</p>
+              </div>
             </div>
-            <div>
-              <h2 className="text-base sm:text-lg font-black text-[#23140E]">الانضمام لغرفة برمز الدعوة</h2>
-              <p className="text-xs text-[#6B4E40] font-readex mt-1">أدخل كود الـ 6 خانات وادخل الجلسة فوراً</p>
-            </div>
-          </div>
-          <ArrowLeft className="w-5 h-5 text-teal-400 group-hover:text-teal-600 transition-colors shrink-0" />
-        </motion.button>
-      </section>
+            <ArrowLeft className="w-5 h-5 text-teal-400 group-hover:text-teal-600 transition-colors shrink-0" />
+          </motion.button>
+        </section>
+      )}
 
       {/* Most Played Featured Section */}
-      {games.some((g) => g.isMostPlayed && g.isActive && !g.underMaintenance) && (
+      {!eduMode && games.some((g) => g.isMostPlayed && g.isActive && !g.underMaintenance) && (
         <section className="space-y-3">
           <div className="flex items-center gap-2">
             <Flame className="w-5 h-5 text-orange-500" />
@@ -467,7 +473,16 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </section>
       )}
 
-      {/* Filter Tabs + Games Grid */}
+      {/* Filter Tabs + Games Grid (or Educational Mode Empty State) */}
+      {eduMode ? (
+        <section className="rounded-3xl bg-white border-2 border-emerald-300 p-8 sm:p-10 text-center space-y-3 shadow-sm">
+          <div className="text-4xl">🌿</div>
+          <h2 className="text-xl sm:text-2xl font-black text-emerald-950">الوضع التعليمي مفعّل</h2>
+          <p className="text-sm text-emerald-800 font-readex max-w-md mx-auto leading-relaxed">
+            تم تحويل مظهر المنصة إلى اللون الأخضر وإخفاء جميع الألعاب. يمكنك استعادة الوضع العادي في أي وقت عبر زر «إزالة الوضع التعليمي» من قائمة «المزيد».
+          </p>
+        </section>
+      ) : (
       <section className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
@@ -615,6 +630,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
           })}
         </div>
       </section>
+      )}
 
       {/* Mode Choice Modal for dual-mode games */}
       {modePickerGame && (

@@ -162,7 +162,58 @@ export const THEME_PRESETS: ThemePreset[] = [
   },
 ];
 
+export const EDU_GREEN_THEME: JamrThemeConfig = {
+  bg: '#ECFDF5',
+  surface: '#FFFFFF',
+  primary: '#15803D',
+  accent: '#10B981',
+  text: '#052E16',
+  packId: 'edu_green',
+};
+
 const STORAGE_KEY = 'jamr_custom_theme_v1';
+const EDU_MODE_STORAGE_KEY = 'jamr_edu_mode_v1';
+const LIVE_MODE_STORAGE_KEY = 'jamr_live_unlocked_v1';
+
+export function loadLiveModeUnlocked(): boolean {
+  try {
+    return window.localStorage.getItem(LIVE_MODE_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function saveLiveModeUnlocked(enabled: boolean): void {
+  try {
+    if (enabled) {
+      window.localStorage.setItem(LIVE_MODE_STORAGE_KEY, 'true');
+    } else {
+      window.localStorage.removeItem(LIVE_MODE_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadEduMode(): boolean {
+  try {
+    return window.localStorage.getItem(EDU_MODE_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function saveEduMode(enabled: boolean): void {
+  try {
+    if (enabled) {
+      window.localStorage.setItem(EDU_MODE_STORAGE_KEY, 'true');
+    } else {
+      window.localStorage.removeItem(EDU_MODE_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function isDefaultTheme(theme: JamrThemeConfig): boolean {
   return (
@@ -192,16 +243,24 @@ export function loadThemeConfig(): JamrThemeConfig {
   }
 }
 
-export function applyThemeConfig(theme: JamrThemeConfig): void {
+export function applyThemeConfig(theme: JamrThemeConfig, isEduMode = false): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  root.style.setProperty('--jamr-bg', theme.bg);
-  root.style.setProperty('--jamr-surface', theme.surface);
-  root.style.setProperty('--jamr-primary', theme.primary);
-  root.style.setProperty('--jamr-accent', theme.accent);
-  root.style.setProperty('--jamr-text', theme.text);
+  const effective = isEduMode ? EDU_GREEN_THEME : theme;
+  root.style.setProperty('--jamr-bg', effective.bg);
+  root.style.setProperty('--jamr-surface', effective.surface);
+  root.style.setProperty('--jamr-primary', effective.primary);
+  root.style.setProperty('--jamr-accent', effective.accent);
+  root.style.setProperty('--jamr-text', effective.text);
 
-  if (isDefaultTheme(theme)) {
+  if (isEduMode) {
+    root.setAttribute('data-jamr-edu', 'true');
+    root.setAttribute('data-jamr-themed', 'true');
+    return;
+  }
+
+  root.removeAttribute('data-jamr-edu');
+  if (isDefaultTheme(effective)) {
     root.removeAttribute('data-jamr-themed');
   } else {
     root.setAttribute('data-jamr-themed', 'true');
@@ -209,7 +268,7 @@ export function applyThemeConfig(theme: JamrThemeConfig): void {
 }
 
 export function saveThemeConfig(theme: JamrThemeConfig): void {
-  applyThemeConfig(theme);
+  applyThemeConfig(theme, loadEduMode());
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(theme));
   } catch {
@@ -219,7 +278,7 @@ export function saveThemeConfig(theme: JamrThemeConfig): void {
 
 export function resetThemeConfig(): JamrThemeConfig {
   const fresh = { ...DEFAULT_THEME };
-  applyThemeConfig(fresh);
+  applyThemeConfig(fresh, loadEduMode());
   try {
     window.localStorage.removeItem(STORAGE_KEY);
   } catch {

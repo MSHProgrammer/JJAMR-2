@@ -17,6 +17,8 @@ export interface ActiveCheatEntry {
 
 const CHEATS_STORAGE_KEY = 'jamr_active_cheats_v1';
 const PLUS_SECRET_CODE = 'pls1';
+const EDU_SECRET_CODE = 'edu';
+const LIVE_SECRET_CODE = 'live';
 
 export function loadActiveCheats(): ActiveCheatEntry[] {
   try {
@@ -39,12 +41,16 @@ export function saveActiveCheats(list: ActiveCheatEntry[]): void {
 
 interface SecretCodesModalProps {
   onUnlockPlus?: () => void;
+  onActivateEduMode?: () => void;
+  onActivateLiveMode?: () => void;
   onCheatActivated?: (cheats: ActiveCheatEntry[]) => void;
   onClose: () => void;
 }
 
 export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
   onUnlockPlus,
+  onActivateEduMode,
+  onActivateLiveMode,
   onCheatActivated,
   onClose,
 }) => {
@@ -91,6 +97,34 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
     onUnlockPlus?.();
   };
 
+  const triggerEduModeActivation = () => {
+    SoundFX.playCorrect();
+    confetti({
+      particleCount: 85,
+      spread: 75,
+      origin: { y: 0.6 },
+      colors: ['#16A34A', '#10B981', '#22C55E', '#BBF7D0'],
+    });
+    setError('');
+    setCode('');
+    setSuccessMsg('تم تفعيل الوضع التعليمي وتغيير مظهر المنصة إلى الأخضر! 🌿');
+    onActivateEduMode?.();
+  };
+
+  const triggerLiveModeActivation = () => {
+    SoundFX.playWin();
+    confetti({
+      particleCount: 95,
+      spread: 80,
+      origin: { y: 0.6 },
+      colors: ['#FF0050', '#00F2EA', '#111118', '#FFFFFF'],
+    });
+    setError('');
+    setCode('');
+    setSuccessMsg('تم فتح نظام جَمْر لايف للبث المباشر! 🔴');
+    onActivateLiveMode?.();
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = code.trim();
@@ -108,9 +142,21 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
       return;
     }
 
+    if (trimmed.toLowerCase() === EDU_SECRET_CODE) {
+      setLoading(false);
+      triggerEduModeActivation();
+      return;
+    }
+
+    if (trimmed.toLowerCase() === LIVE_SECRET_CODE) {
+      setLoading(false);
+      triggerLiveModeActivation();
+      return;
+    }
+
     const result = await apiFetchJson<{
       ok?: boolean;
-      kind?: 'plus_unlock' | 'cheat';
+      kind?: 'plus_unlock' | 'edu_mode' | 'live_mode' | 'cheat';
       message?: string;
       error?: string;
       cheat?: { code?: string };
@@ -136,6 +182,16 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
 
       if (json.kind === 'plus_unlock') {
         triggerPlusSecretUnlock();
+        return;
+      }
+
+      if (json.kind === 'edu_mode') {
+        triggerEduModeActivation();
+        return;
+      }
+
+      if (json.kind === 'live_mode') {
+        triggerLiveModeActivation();
         return;
       }
 

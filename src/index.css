@@ -91,6 +91,125 @@ html[data-jamr-themed="true"] .to-red-500 {
   --tw-gradient-to: var(--jamr-accent) !important;
 }
 
+/* Full Green Educational Mode Theme Overrides (activated by secret code EDU) */
+html[data-jamr-edu="true"] body {
+  background-color: #ECFDF5 !important;
+  background-image:
+    radial-gradient(circle at 14% 10%, rgba(16, 185, 129, 0.2), transparent 36%),
+    radial-gradient(circle at 86% 14%, rgba(22, 163, 74, 0.16), transparent 34%),
+    radial-gradient(circle at 50% 90%, rgba(5, 150, 105, 0.12), transparent 42%) !important;
+  color: #052E16 !important;
+}
+
+html[data-jamr-edu="true"] header {
+  background-color: rgba(240, 253, 244, 0.94) !important;
+  border-color: #86EFAC !important;
+}
+
+html[data-jamr-edu="true"] footer {
+  background-color: #DCFCE7 !important;
+  border-color: #86EFAC !important;
+  color: #052E16 !important;
+}
+
+html[data-jamr-edu="true"] .from-\[\#FFF1D6\],
+html[data-jamr-edu="true"] .from-amber-100,
+html[data-jamr-edu="true"] .from-amber-50 {
+  --tw-gradient-from: #DCFCE7 !important;
+}
+
+html[data-jamr-edu="true"] .via-\[\#FFF9EE\] {
+  --tw-gradient-via: #F0FDF4 !important;
+}
+
+html[data-jamr-edu="true"] .to-\[\#FFE7D4\],
+html[data-jamr-edu="true"] .to-orange-100,
+html[data-jamr-edu="true"] .to-orange-50\/80 {
+  --tw-gradient-to: #D1FAE5 !important;
+}
+
+html[data-jamr-edu="true"] .bg-\[\#FFF8EE\],
+html[data-jamr-edu="true"] .bg-\[\#FFF8EC\]\/80,
+html[data-jamr-edu="true"] .bg-\[\#FFF4E4\],
+html[data-jamr-edu="true"] .bg-\[\#FFFDF9\],
+html[data-jamr-edu="true"] .bg-amber-50,
+html[data-jamr-edu="true"] .bg-amber-100,
+html[data-jamr-edu="true"] .hover\:bg-amber-50:hover,
+html[data-jamr-edu="true"] .hover\:bg-\[\#FFF8EE\]:hover {
+  background-color: #ECFDF5 !important;
+}
+
+html[data-jamr-edu="true"] .from-orange-600,
+html[data-jamr-edu="true"] .from-orange-500,
+html[data-jamr-edu="true"] .from-amber-500,
+html[data-jamr-edu="true"] .bg-orange-500 {
+  --tw-gradient-from: #15803D !important;
+}
+
+html[data-jamr-edu="true"] .via-red-500 {
+  --tw-gradient-via: #16A34A !important;
+}
+
+html[data-jamr-edu="true"] .to-amber-500,
+html[data-jamr-edu="true"] .to-orange-500,
+html[data-jamr-edu="true"] .to-red-500 {
+  --tw-gradient-to: #10B981 !important;
+}
+
+html[data-jamr-edu="true"] .text-orange-500,
+html[data-jamr-edu="true"] .text-orange-600,
+html[data-jamr-edu="true"] .text-orange-700,
+html[data-jamr-edu="true"] .text-orange-950,
+html[data-jamr-edu="true"] .text-amber-600,
+html[data-jamr-edu="true"] .text-amber-700 {
+  color: #15803D !important;
+}
+
+html[data-jamr-edu="true"] .border-amber-100,
+html[data-jamr-edu="true"] .border-amber-200,
+html[data-jamr-edu="true"] .border-amber-200\/80,
+html[data-jamr-edu="true"] .border-amber-200\/90,
+html[data-jamr-edu="true"] .border-amber-300,
+html[data-jamr-edu="true"] .border-orange-200,
+html[data-jamr-edu="true"] .border-orange-300 {
+  border-color: #86EFAC !important;
+}
+
+html[data-jamr-edu="true"] .bg-amber-300\/25,
+html[data-jamr-edu="true"] .bg-orange-400\/20 {
+  background-color: rgba(16, 185, 129, 0.22) !important;
+}
+
+/* Pure Obsidian-Black Jamr Live Broadcast Mode (activated when inside Jamr Live) */
+html[data-jamr-live="true"] body,
+html[data-jamr-live="true"] #root > div {
+  background-color: #050507 !important;
+  background-image:
+    radial-gradient(circle at 12% 10%, rgba(255, 0, 80, 0.12), transparent 36%),
+    radial-gradient(circle at 88% 12%, rgba(0, 242, 234, 0.1), transparent 34%),
+    radial-gradient(circle at 50% 92%, rgba(255, 0, 80, 0.06), transparent 44%) !important;
+  color: #f8fafc !important;
+}
+
+html[data-jamr-live="true"] header,
+html[data-jamr-live="true"] footer {
+  background-color: rgba(9, 9, 13, 0.96) !important;
+  border-color: #1f1f2b !important;
+  color: #f8fafc !important;
+}
+
+html[data-jamr-live="true"] header .bg-\[\#FFF8EC\]\/80 {
+  background-color: #09090d !important;
+  border-color: #181822 !important;
+}
+
+html[data-jamr-live="true"] header .text-\[\#23140E\],
+html[data-jamr-live="true"] footer .text-\[\#23140E\],
+html[data-jamr-live="true"] footer .text-\[\#5A3E32\],
+html[data-jamr-live="true"] footer .text-\[\#6B4E40\] {
+  color: #e4e4e7 !important;
+}
+
 .font-readex {
   font-family: 'Readex Pro', 'Alexandria', sans-serif;
 }

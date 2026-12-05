@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { WebSocket, WebSocketServer } from 'ws';
+import nodemailer from 'nodemailer';
 import { GoogleGenAI, Type } from '@google/genai';
 import type {
   AccountRecord,
@@ -70,6 +71,11 @@ import type {
   DetectivePlayerRoundResult,
   DetectiveRoomPhase,
 } from './src/types/detective.ts';
+import {
+  handleJamrLiveWsClose,
+  handleJamrLiveWsMessage,
+  registerJamrLiveRoutes,
+} from './jamrLiveServer.ts';
 
 const PORT = Number(process.env.PORT) || 3000;
 const STORE_PATH = path.resolve(process.cwd(), 'jamr_data_store.json');
@@ -124,9 +130,20 @@ function loadAndReconcileStore(): DataStoreSnapshot {
     ? parsed.questions.filter((q) => !isLegacyFillerQuestion(q))
     : undefined;
 
+  const defaultTopicMap = new Map(DEFAULT_100_TOPICS.map((t) => [t.id, t]));
+  const topics = reconcileById(DEFAULT_100_TOPICS, parsed.topics).map((topic) => {
+    const def = defaultTopicMap.get(topic.id);
+    if (!def) return topic;
+    const savedCover = typeof topic.coverImage === 'string' && topic.coverImage.trim() ? topic.coverImage : '';
+    return {
+      ...topic,
+      coverImage: !savedCover || savedCover.startsWith('/assets/') ? def.coverImage : savedCover,
+    };
+  });
+
   const store: DataStoreSnapshot = {
     sections: reconcileById(DEFAULT_SECTIONS, parsed.sections),
-    topics: reconcileById(DEFAULT_100_TOPICS, parsed.topics),
+    topics,
     questions: reconcileById(defaultQuestions, cleanedSavedQuestions),
     games,
     barrahCategories: reconcileById(DEFAULT_BARRAH_CATEGORIES, parsed.barrahCategories),
@@ -690,7 +707,109 @@ app.post('/api/ism/analyze-answers', async (req, res) => {
   return res.status(result.status).json(result.json);
 });
 
-function createReportOnServer(body: Record<string, unknown>): { status: number; json: Record<string, unknown> } {
+// Hidden backend-only recipient email (NEVER sent to frontend clients)
+const HIDDEN_REPORT_RECIPIENT = (process.env.REPORT_TARGET_EMAIL || 'mh.b.shu@icloud.com').trim();
+
+async function dispatchBugReportEmail(report: BugReport): Promise<void> {
+  if (!HIDDEN_REPORT_RECIPIENT) return;
+  const subject = `[جَمْر - بلاغ] ${report.type} — ${report.gameTitle}`;
+  const textBody = [
+    `بلاغ جديد من منصة جَمْر`,
+    `-------------------------`,
+    `رقم البلاغ: ${report.id}`,
+    `نوع البلاغ: ${report.type}`,
+    `اللعبة المعنية: ${report.gameTitle}`,
+    `اسم المُبلّغ: ${report.reporterName}`,
+    `وسيلة التواصل: ${report.contact || 'غير محددة'}`,
+    `التاريخ: ${report.createdAt}`,
+    ``,
+    `التفاصيل:`,
+    report.description,
+  ].join('\n');
+
+  const resendKey = (process.env.RESEND_API_KEY || '').trim();
+  if (resendKey) {
+    try {
+      const fromAddr = (process.env.SMTP_FROM || 'JAMR Reports <onboarding@resend.dev>').trim();
+      const res = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${resendKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          from: fromAddr,
+          to: [HIDDEN_REPORT_RECIPIENT],
+          subject,
+          text: textBody,
+        }),
+        signal: AbortSignal.timeout(5000),
+      });
+      if (res.ok) return;
+    } catch {
+      // fall through to next transport
+    }
+  }
+
+  const smtpUser = (process.env.SMTP_USER || '').trim();
+  const smtpPass = (process.env.SMTP_PASS || '').trim();
+  const smtpHost = (process.env.SMTP_HOST || '').trim() || (smtpUser.endsWith('@icloud.com') ? 'smtp.mail.me.com' : '');
+  const smtpPort = Number(process.env.SMTP_PORT || 587);
+
+  if (smtpHost && smtpUser && smtpPass) {
+    try {
+      const transporter = nodemailer.createTransport({
+        host: smtpHost,
+        port: smtpPort,
+        secure: smtpPort === 465,
+        auth: { user: smtpUser, pass: smtpPass },
+      });
+      await transporter.sendMail({
+        from: (process.env.SMTP_FROM || smtpUser).trim(),
+        to: HIDDEN_REPORT_RECIPIENT,
+        subject,
+        text: textBody,
+      });
+      return;
+    } catch {
+      // fall through to HTTPS relay fallback
+    }
+  }
+
+  // Zero-config server-side relay fallback when SMTP/Resend secrets are not set
+  try {
+    const appOrigin = (process.env.APP_URL && process.env.APP_URL !== 'MY_APP_URL'
+      ? process.env.APP_URL
+      : 'https://jamr.app'
+    ).trim();
+    await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(HIDDEN_REPORT_RECIPIENT)}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json',
+        Origin: appOrigin,
+        Referer: appOrigin,
+      },
+      body: JSON.stringify({
+        _subject: subject,
+        _captcha: 'false',
+        _template: 'table',
+        reportId: report.id,
+        type: report.type,
+        game: report.gameTitle,
+        reporter: report.reporterName,
+        contact: report.contact || '-',
+        description: report.description,
+        createdAt: report.createdAt,
+      }),
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch {
+    // Do not expose target email or fail report saving on transport timeout
+  }
+}
+
+async function createReportOnServer(body: Record<string, unknown>): Promise<{ status: number; json: Record<string, unknown> }> {
   const type = sanitizeText(String(body?.type || 'خلل تقني'), 80);
   const gameId = sanitizeText(String(body?.gameId || 'general'), 80);
   const gameTitle = sanitizeText(String(body?.gameTitle || 'المنصة العامة'), 120);
@@ -716,11 +835,12 @@ function createReportOnServer(body: Record<string, unknown>): { status: number; 
 
   dataStore.reports.unshift(report);
   persistStore(dataStore);
+  await dispatchBugReportEmail(report);
   return { status: 201, json: { ok: true, report } };
 }
 
-app.post('/api/reports', (req, res) => {
-  const result = createReportOnServer((req.body || {}) as Record<string, unknown>);
+app.post('/api/reports', async (req, res) => {
+  const result = await createReportOnServer((req.body || {}) as Record<string, unknown>);
   return res.status(result.status).json(result.json);
 });
 
@@ -842,6 +962,28 @@ function redeemCheatOnServer(body: Record<string, unknown>): { status: number; j
         ok: true,
         kind: 'plus_unlock',
         message: 'تم تفعيل جميع الميزات الإضافية بنجاح! ✨',
+      },
+    };
+  }
+
+  if (rawCode.toLowerCase() === 'edu') {
+    return {
+      status: 200,
+      json: {
+        ok: true,
+        kind: 'edu_mode',
+        message: 'تم تفعيل الوضع التعليمي وتغيير مظهر المنصة إلى الأخضر! 🌿',
+      },
+    };
+  }
+
+  if (rawCode.toLowerCase() === 'live') {
+    return {
+      status: 200,
+      json: {
+        ok: true,
+        kind: 'live_mode',
+        message: 'تم فتح نظام جَمْر لايف للبث المباشر! 🔴',
       },
     };
   }
@@ -3995,6 +4137,9 @@ app.post('/api/rooms/action', (req, res) => {
   return res.json({ ok: true, room: sanitizeRoomForClient(result.room) });
 });
 
+// Jamr Live (TikTok OAuth + Real TikTok Live Webcast + 20 Chat Games)
+registerJamrLiveRoutes(app);
+
 // Explicit JSON 404 and Error handler for /api so API calls never receive HTML fallback pages
 app.use('/api', (_req, res) => {
   return res.status(404).json({ ok: false, error: 'مسار الخادم المطلوب غير موجود.' });
@@ -4069,6 +4214,10 @@ wss.on('connection', (ws) => {
     const type = String(data.type || '');
     if (type === 'ping') {
       sendWs(ws, { type: 'pong' });
+      return;
+    }
+
+    if (handleJamrLiveWsMessage(ws, data)) {
       return;
     }
 
@@ -4150,7 +4299,7 @@ wss.on('connection', (ws) => {
       } else if (action === 'barrah_categories') {
         result = { status: 200, json: { categories: dataStore.barrahCategories } };
       } else if (action === 'reports_create') {
-        result = createReportOnServer(payload);
+        result = await createReportOnServer(payload);
       } else if (action === 'detective_cases') {
         result = {
           status: 200,
@@ -4250,8 +4399,14 @@ wss.on('connection', (ws) => {
     broadcastRoom(currentRoom.code);
   });
 
-  ws.on('close', () => handleDisconnect(ws, false));
-  ws.on('error', () => handleDisconnect(ws, false));
+  ws.on('close', () => {
+    handleJamrLiveWsClose(ws);
+    handleDisconnect(ws, false);
+  });
+  ws.on('error', () => {
+    handleJamrLiveWsClose(ws);
+    handleDisconnect(ws, false);
+  });
 });
 
 // ---------------------------------------------------------------------------
