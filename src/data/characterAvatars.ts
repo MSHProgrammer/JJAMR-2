@@ -1,3 +1,5 @@
+export const CHARACTERS_ENABLED = false;
+
 export interface CharacterAvatarInfo {
   id: string;
   name: string;

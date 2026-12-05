@@ -31,6 +31,7 @@ import { SoundFX } from '../../utils/soundFx';
 import { CharacterAvatar } from '../CharacterAvatar';
 import { useCharacterReaction } from '../../context/CharacterReactionContext';
 import { apiFetchJson } from '../../utils/apiClient';
+import { getIsmEquivalentHint } from '../../utils/arabicNormalize';
 
 interface IsmHayawanEngineProps {
   mode: 'offline' | 'online';
@@ -462,10 +463,10 @@ export const IsmHayawanEngine: React.FC<IsmHayawanEngineProps> = ({
               </button>
 
               <div className="rounded-2xl bg-[#FFF8EE] border border-amber-200 p-4 text-xs font-bold text-[#5C4350] space-y-1 leading-relaxed">
-                <div className="font-black text-[#D9480F]">⚡ تصحيح ذكي حسب حجم المجموعة:</div>
+                <div className="font-black text-[#D9480F]">⚡ تصحيح ذكي وتطابق الحروف المتقاربة:</div>
+                <div>• تُعامل هذه الحروف كحرف واحد تلقائياً: (ا / أ / إ / آ) و (ج / غ) و (ظ / ض).</div>
                 <div>• حتى 7 لاعبين: عرض قسم قسم وشخص شخص لضحك ومراجعة أدق.</div>
-                <div>• 8–10 لاعبين: فهرس عربي وفهرس اللهجة السعودية المدمج.</div>
-                <div>• فوق 10 لاعبين: تحليل فوري بالذكاء الاصطناعي الحقيقي + الفهرس السعودي والعربي.</div>
+                <div>• فوق 7 لاعبين: الفهرس السعودي والعربي والذكاء الاصطناعي.</div>
               </div>
             </div>
 
@@ -583,6 +584,11 @@ export const IsmHayawanEngine: React.FC<IsmHayawanEngineProps> = ({
                     ? `اكتبوا كلمات تبدأ بحرف (${activeLetter})`
                     : `دور اللاعب: ${offlinePlayers[offlineActiveTurnIdx]?.name}`}
                 </h2>
+                {getIsmEquivalentHint(activeLetter) && (
+                  <p className="text-xs font-black text-[#0D9488] mt-0.5">
+                    {getIsmEquivalentHint(activeLetter)} (تُحسب جميعها صحيحة)
+                  </p>
+                )}
                 <p className="text-xs text-[#6B4F5E] font-readex mt-0.5">
                   لا يمكن الضغط على «ستوب» إلا بعد تعبئة الخانات الخمس جميعها!
                 </p>
@@ -852,7 +858,8 @@ export const IsmHayawanEngine: React.FC<IsmHayawanEngineProps> = ({
                   </span>
                   <div>
                     <h3 className="text-xl font-black text-[#24141D]">
-                      نتائج قسم: {currentField.label} (حرف {activeLetter})
+                      نتائج قسم: {currentField.label} (حرف {activeLetter}
+                      {getIsmEquivalentHint(activeLetter) ? ` — ${getIsmEquivalentHint(activeLetter)}` : ''})
                     </h3>
                     <p className="text-xs font-bold text-[#6B4F5E]">
                       {isSmallGroup && !showSectionTable

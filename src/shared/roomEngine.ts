@@ -14,7 +14,7 @@ import type {
 import { ARABIC_LETTERS } from '../data/huroofBank.ts';
 import { DEFAULT_BARRAH_CATEGORIES } from '../data/barrahSalfaCategories.ts';
 import { checkArabicSaudiDictionary } from '../data/arabicSaudiDictionary.ts';
-import { normalizeArabic, wordStartsWithLetter } from '../utils/arabicNormalize.ts';
+import { ismWordStartsWithLetter, normalizeArabic } from '../utils/arabicNormalize.ts';
 import { PUBLIC_DETECTIVE_CASES } from '../data/detectivePublicCases.ts';
 import type { DetectiveOnlineState } from '../types/detective.ts';
 
@@ -110,7 +110,7 @@ export function computeIsmScores(state: IsmHayawanState, players: Player[]): {
       if (!trimmed) continue;
 
       const check = checkArabicSaudiDictionary(trimmed, state.currentLetter, field);
-      if (check.validStart || wordStartsWithLetter(trimmed, state.currentLetter)) {
+      if (check.validStart || ismWordStartsWithLetter(trimmed, state.currentLetter)) {
         const norm = normalizeArabic(trimmed);
         validByPlayer[p.id] = norm;
         normalizedCounts[norm] = (normalizedCounts[norm] || 0) + 1;

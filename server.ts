@@ -42,7 +42,12 @@ import {
 import { DEFAULT_BARRAH_CATEGORIES } from './src/data/barrahSalfaCategories.ts';
 import { CHEAT_EFFECTS_CATALOG } from './src/data/cheatCodesCatalog.ts';
 import { checkArabicSaudiDictionary } from './src/data/arabicSaudiDictionary.ts';
-import { normalizeArabic, normalizeDigits, sanitizeText, wordStartsWithLetter } from './src/utils/arabicNormalize.ts';
+import {
+  ismWordStartsWithLetter,
+  normalizeArabic,
+  normalizeDigits,
+  sanitizeText,
+} from './src/utils/arabicNormalize.ts';
 import {
   appendSystemChat,
   applyBarrahCategoryVote,
@@ -114,32 +119,56 @@ function loadAndReconcileStore(): DataStoreSnapshot {
   const games = reconcileById(DEFAULT_GAMES, parsed.games)
     .filter((g) => g.id !== 'dub_mic')
     .map((g) => {
+      const cleanedTags = Array.isArray(g.tags)
+        ? g.tags
+            .filter((t) => t !== 'الأكثر لعباً 🔥' && t !== 'الأكثر لعباً')
+            .map((t) => (g.id === 'jamrain' && t === '100 موضوع' ? '117 موضوع' : t))
+        : [];
+      const baseGame: GameConfig = {
+        ...g,
+        isMostPlayed: undefined,
+        tags: cleanedTags,
+        ...(g.id === 'jamrain'
+          ? {
+              subtitle: DEFAULT_GAMES.find((d) => d.id === 'jamrain')?.subtitle || g.subtitle,
+              description: DEFAULT_GAMES.find((d) => d.id === 'jamrain')?.description || g.description,
+            }
+          : {}),
+      };
       if (g.id === 'sound_mimic' && (!Array.isArray(parsed.games) || parsed.games.length === 0)) {
         return {
-          ...g,
+          ...baseGame,
           isActive: false,
           underMaintenance: true,
           supportsOffline: false,
           supportsOnline: false,
         };
       }
-      return g;
+      return baseGame;
     });
 
+  const REMOVED_TOPIC_IDS = new Set(['top_soundtracks']);
+
   const cleanedSavedQuestions = Array.isArray(parsed.questions)
-    ? parsed.questions.filter((q) => !isLegacyFillerQuestion(q))
+    ? parsed.questions.filter(
+        (q) => !isLegacyFillerQuestion(q) && !REMOVED_TOPIC_IDS.has(String(q.topicId || ''))
+      )
     : undefined;
 
   const defaultTopicMap = new Map(DEFAULT_100_TOPICS.map((t) => [t.id, t]));
-  const topics = reconcileById(DEFAULT_100_TOPICS, parsed.topics).map((topic) => {
-    const def = defaultTopicMap.get(topic.id);
-    if (!def) return topic;
-    const savedCover = typeof topic.coverImage === 'string' && topic.coverImage.trim() ? topic.coverImage : '';
-    return {
-      ...topic,
-      coverImage: !savedCover || savedCover.startsWith('/assets/') ? def.coverImage : savedCover,
-    };
-  });
+  const topics = reconcileById(DEFAULT_100_TOPICS, parsed.topics)
+    .filter((topic) => !REMOVED_TOPIC_IDS.has(topic.id))
+    .map((topic) => {
+      const def = defaultTopicMap.get(topic.id);
+      if (!def) return topic;
+      const savedCover = typeof topic.coverImage === 'string' && topic.coverImage.trim() ? topic.coverImage : '';
+      return {
+        ...topic,
+        name: topic.id === 'top_pixar_disney' ? def.name : topic.name,
+        icon: topic.id === 'top_pixar_disney' ? def.icon : topic.icon,
+        coverImage: !savedCover || savedCover.startsWith('/assets/') ? def.coverImage : savedCover,
+      };
+    });
 
   const store: DataStoreSnapshot = {
     sections: reconcileById(DEFAULT_SECTIONS, parsed.sections),
@@ -526,7 +555,7 @@ async function analyzeIsmAnswersOnServer(
       if (!word) continue;
 
       const check = checkArabicSaudiDictionary(word, letter, field);
-      if (!check.validStart && !wordStartsWithLetter(word, letter)) {
+      if (!check.validStart && !ismWordStartsWithLetter(word, letter)) {
         reasonsByPlayer[p.id][field] = {
           valid: false,
           source: 'rejected',
@@ -567,9 +596,13 @@ async function analyzeIsmAnswersOnServer(
       }));
 
       const prompt = `أنت محكّم خبير في لعبة "اسم حيوان نبات جماد بلاد" باللغة العربية الفصحى وباللهجة السعودية والخليجية.
-الحرف المطلوب لهذه الجولة هو: (${letter}) (مع قبول همزات الألف أ/إ/آ/ا والتاء المربوطة/الهاء).
+الحرف المطلوب لهذه الجولة هو: (${letter}) — وتُعامل هذه المجموعات من الحروف كحرف واحد متطابق تماماً:
+- مجموعة الألف: (ا، أ، إ، آ) متساوية بالكامل
+- مجموعة الجيم والغين: (ج، غ) متساوية بالكامل
+- مجموعة الظاء والضاد: (ظ، ض) متساوية بالكامل
+مع قبول التاء المربوطة/الهاء.
 
-قيّم القائمة التالية بسرعة ودقة: كل عنصر مقبول إذا كان يبدأ بحرف (${letter}) ويدل فعلاً على الفئة المحددة سواء في العربية الفصحى أو اللهجة السعودية/الخليجية الدارجة (مثل: ضب، جربوع، دلة، فنجال، مركى، عرار، سدر، الأحساء، حاشي... إلخ). وارفض الكلمات العشوائية أو غير المتعلقة بالفئة.
+قيّم القائمة التالية بسرعة ودقة: كل عنصر مقبول إذا كان يبدأ بحرف (${letter}) أو ما يعادله من المجموعات أعلاه، ويدل فعلاً على الفئة المحددة سواء في العربية الفصحى أو اللهجة السعودية/الخليجية الدارجة (مثل: ضب، جربوع، دلة، فنجال، مركى، عرار، سدر، الأحساء، حاشي... إلخ). وارفض الكلمات العشوائية أو غير المتعلقة بالفئة.
 
 القائمة:
 ${items.map((it) => `- key="${it.key}" | الفئة: ${it.category} | الكلمة: "${it.word}"`).join('\n')}`;
@@ -2505,7 +2538,7 @@ app.put('/api/admin/games/:id', requireAdmin, (req, res) => {
     subtitle: body.subtitle !== undefined ? sanitizeText(String(body.subtitle), 180) : prev.subtitle,
     description: body.description !== undefined ? sanitizeText(String(body.description), 600) : prev.description,
     maintenanceNote: body.maintenanceNote !== undefined ? sanitizeText(String(body.maintenanceNote), 300) : prev.maintenanceNote,
-    isMostPlayed: body.isMostPlayed !== undefined ? Boolean(body.isMostPlayed) : prev.isMostPlayed,
+    isMostPlayed: undefined,
   };
   dataStore.games[idx] = updated;
   persistStore(dataStore);

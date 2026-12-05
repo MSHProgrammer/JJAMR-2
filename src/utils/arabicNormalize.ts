@@ -42,6 +42,42 @@ export function wordStartsWithLetter(word: string, targetLetter: string): boolea
   return firstChar !== '' && firstChar === target;
 }
 
+export function normalizeIsmFirstLetter(char: string): string {
+  const raw = stripDiacritics((char || '').trim()).charAt(0);
+  if (!raw) return '';
+  if (raw === 'أ' || raw === 'إ' || raw === 'آ' || raw === 'ا' || raw === 'ٱ') return 'ا';
+  if (raw === 'ج' || raw === 'غ') return 'ج_غ';
+  if (raw === 'ظ' || raw === 'ض') return 'ظ_ض';
+  if (raw === 'ة' || raw === 'ه') return 'ه';
+  if (raw === 'ى' || raw === 'ي') return 'ي';
+  return normalizeFirstLetter(raw);
+}
+
+export function ismWordStartsWithLetter(word: string, targetLetter: string): boolean {
+  const cleanWord = stripDiacritics((word || '').trim());
+  if (!cleanWord || cleanWord.length < 2) return false;
+  const firstGroup = normalizeIsmFirstLetter(cleanWord.charAt(0));
+  const targetGroup = normalizeIsmFirstLetter(targetLetter);
+  return firstGroup !== '' && firstGroup === targetGroup;
+}
+
+export function getIsmEquivalentLetters(letter: string): string[] {
+  const group = normalizeIsmFirstLetter(letter);
+  if (group === 'ا') return ['ا', 'أ', 'إ', 'آ'];
+  if (group === 'ج_غ') return ['ج', 'غ'];
+  if (group === 'ظ_ض') return ['ظ', 'ض'];
+  const clean = stripDiacritics((letter || '').trim()).charAt(0);
+  return clean ? [clean] : [];
+}
+
+export function getIsmEquivalentHint(letter: string): string | null {
+  const group = normalizeIsmFirstLetter(letter);
+  if (group === 'ا') return 'يُقبل أيضاً: ا · أ · إ · آ';
+  if (group === 'ج_غ') return 'يُقبل أيضاً: ج · غ';
+  if (group === 'ظ_ض') return 'يُقبل أيضاً: ظ · ض';
+  return null;
+}
+
 export function sanitizeText(input: string, maxLength = 500): string {
   if (typeof input !== 'string') return '';
   return input

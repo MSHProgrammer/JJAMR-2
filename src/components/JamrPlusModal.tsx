@@ -40,7 +40,7 @@ import {
   saveThemeConfig,
   THEME_PRESETS,
 } from '../utils/themeManager';
-import { CHARACTER_AVATARS } from '../data/characterAvatars';
+import { CHARACTER_AVATARS, CHARACTERS_ENABLED } from '../data/characterAvatars';
 import {
   PLUS_ANIMATION_CATEGORIES,
   PLUS_CHARACTER_ANIMATIONS,
@@ -328,12 +328,12 @@ export const JamrPlusModal: React.FC<JamrPlusModalProps> = ({
         </div>
 
         {/* Navigation Tabs */}
-        <div className={`grid grid-cols-2 ${active ? 'sm:grid-cols-4' : 'sm:grid-cols-5'} gap-1.5 p-2.5 bg-[#FFF8EE] border-b border-amber-200`}>
+        <div className={`grid grid-cols-2 ${CHARACTERS_ENABLED ? (active ? 'sm:grid-cols-4' : 'sm:grid-cols-5') : (active ? 'sm:grid-cols-2' : 'sm:grid-cols-3')} gap-1.5 p-2.5 bg-[#FFF8EE] border-b border-amber-200`}>
           {[
             ...(!active ? [{ id: 'overview', label: 'تفعيل الحساب 💳' }] : []),
             { id: 'themes', label: '10 حزم ألوان + الموقع 🎨' },
-            { id: 'avatars', label: '50 شخصية + الاستوديو 🧑‍🎨' },
-            { id: 'animations', label: '50 أنميشن للشخصيات 💃' },
+            ...(CHARACTERS_ENABLED ? [{ id: 'avatars', label: '50 شخصية + الاستوديو 🧑‍🎨' }] : []),
+            ...(CHARACTERS_ENABLED ? [{ id: 'animations', label: '50 أنميشن للشخصيات 💃' }] : []),
             { id: 'glow_perks', label: 'التوهج + المزايا + TV ✨' },
           ].map((t) => (
             <button
@@ -397,13 +397,15 @@ export const JamrPlusModal: React.FC<JamrPlusModalProps> = ({
 
               <p className="text-xs sm:text-sm text-amber-100/85 leading-relaxed">
                 {active
-                  ? 'تم فتح جميع المزايا الخاصة بنجاح! استمتع بـ 50 شخصية جديدة، 50 أنميشن لكل شخصية، 10 حزم ألوان تغيّر الموقع بالكامل، التوهج الفريد، البث على شاشة التلفاز، وصورتك من الاستوديو.'
-                  : 'استوديو التخصيص الكامل للهوية والشخصيات والألوان والأنميشن والبث على الشاشة.'}
+                  ? CHARACTERS_ENABLED
+                    ? 'تم فتح جميع المزايا الخاصة بنجاح! استمتع بـ 50 شخصية جديدة، 50 أنميشن لكل شخصية، 10 حزم ألوان تغيّر الموقع بالكامل، التوهج الفريد، البث على شاشة التلفاز، وصورتك من الاستوديو.'
+                    : 'تم فتح جميع المزايا الخاصة بنجاح! استمتع بـ 10 حزم ألوان تغيّر الموقع بالكامل، التوهج الفريد حول اسمك، والبث على شاشة التلفاز.'
+                  : 'استوديو التخصيص الكامل للهوية والألوان والتوهج والبث على الشاشة.'}
               </p>
 
               <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 pt-1">
                 <span className="px-3 py-1 rounded-xl bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[11px] font-black">
-                  ✨ 50 شخصية + 50 أنميشن + 10 ثيمات
+                  {CHARACTERS_ENABLED ? '✨ 50 شخصية + 50 أنميشن + 10 ثيمات' : '✨ 10 حزم ألوان + توهج وبث TV'}
                 </span>
                 <span className="px-3 py-1 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-[11px] font-black">
                   🎮 جميع الألعاب مجانية للجميع دائماً

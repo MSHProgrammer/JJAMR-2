@@ -90,9 +90,9 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
   const { mood, bubbleText, reactionKey, triggerReaction } = useCharacterReaction();
   const [phase, setPhase] = useState<'pick_topics' | 'board' | 'victory'>('pick_topics');
 
-  // Teams
-  const [team1Name, setTeam1Name] = useState('فريق الشرارة');
-  const [team2Name, setTeam2Name] = useState('فريق البركان');
+  // Teams (must be named explicitly by user before playing)
+  const [team1Name, setTeam1Name] = useState('');
+  const [team2Name, setTeam2Name] = useState('');
   const [editingTeam, setEditingTeam] = useState<1 | 2 | null>(null);
   const [team1Score, setTeam1Score] = useState(0);
   const [team2Score, setTeam2Score] = useState(0);
@@ -145,6 +145,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
   }, [team1Slots, team2Slots]);
 
   const allSixPicked = team1Slots.every(Boolean) && team2Slots.every(Boolean);
+  const bothTeamNamesReady = team1Name.trim().length > 0 && team2Name.trim().length > 0;
   const sixTopics = useMemo(
     () => [...team1Slots, ...team2Slots].filter((t): t is Topic => Boolean(t)),
     [team1Slots, team2Slots]
@@ -349,7 +350,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
           }}
           className="px-4 py-2 rounded-xl bg-[#24141D] text-white text-xs sm:text-sm font-black shadow cursor-pointer"
         >
-          دور: {activeTurn === 1 ? team1Name : team2Name}
+          دور: {activeTurn === 1 ? team1Name.trim() || 'الفريق الأول' : team2Name.trim() || 'الفريق الثاني'}
         </button>
       </div>
 
@@ -357,18 +358,53 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
       <div className="flex-1 overflow-y-auto p-3 sm:p-5">
         {phase === 'pick_topics' && (
           <div className="max-w-7xl mx-auto space-y-5 pb-24">
-            {/* 6 Topic Slots */}
+            {/* 6 Topic Slots + Mandatory Team Names */}
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
               {[
-                { team: 1 as const, name: team1Name, slots: team1Slots, color: 'border-[#FFB703] bg-[#FFF8EE]' },
-                { team: 2 as const, name: team2Name, slots: team2Slots, color: 'border-[#0D9488] bg-[#F0FDFA]' },
+                {
+                  team: 1 as const,
+                  name: team1Name,
+                  setName: setTeam1Name,
+                  fallbackLabel: 'الفريق الأول',
+                  placeholder: 'اكتب اسم الفريق الأول...',
+                  slots: team1Slots,
+                  color: 'border-[#FFB703] bg-[#FFF8EE]',
+                },
+                {
+                  team: 2 as const,
+                  name: team2Name,
+                  setName: setTeam2Name,
+                  fallbackLabel: 'الفريق الثاني',
+                  placeholder: 'اكتب اسم الفريق الثاني...',
+                  slots: team2Slots,
+                  color: 'border-[#0D9488] bg-[#F0FDFA]',
+                },
               ].map((grp) => (
                 <div key={grp.team} className={`rounded-2xl border-2 ${grp.color} p-4 space-y-3 shadow-sm`}>
-                  <div className="flex items-center justify-between">
-                    <span className="font-black text-[#24141D] text-sm">مواضيع {grp.name} (3 مواضيع)</span>
-                    <span className="text-xs font-bold text-[#6B4F5E] tabular-nums">
-                      {grp.slots.filter(Boolean).length}/3
-                    </span>
+                  <div className="space-y-1.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="font-black text-[#24141D] text-xs sm:text-sm">
+                        اسم {grp.fallbackLabel} (مطلوب قبل البدء):
+                      </label>
+                      <span className="text-xs font-bold text-[#6B4F5E] tabular-nums">
+                        المواضيع: {grp.slots.filter(Boolean).length}/3
+                      </span>
+                    </div>
+                    <input
+                      type="text"
+                      maxLength={24}
+                      value={grp.name}
+                      onChange={(e) => grp.setName(e.target.value)}
+                      placeholder={grp.placeholder}
+                      className={`w-full rounded-xl bg-white border-2 px-3.5 py-2 text-sm font-black text-[#24141D] focus:outline-none transition-colors ${
+                        grp.name.trim()
+                          ? 'border-emerald-500'
+                          : 'border-rose-300 focus:border-[#FF6B00]'
+                      }`}
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-xs font-bold text-[#6B4F5E]">
+                    <span>مواضيع {grp.name.trim() || grp.fallbackLabel} (3 مواضيع)</span>
                   </div>
                   <div className="grid grid-cols-3 gap-2">
                     {grp.slots.map((slot, idx) => {
@@ -512,13 +548,21 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
               )}
               {allSixPicked && (
                 <button
+                  disabled={!bothTeamNamesReady}
                   onClick={() => {
+                    if (!bothTeamNamesReady) return;
                     SoundFX.playTileSelect();
                     setPhase('board');
                   }}
-                  className="px-8 py-3.5 rounded-full bg-gradient-to-l from-[#FFB703] to-[#FF6B00] text-white font-black text-base shadow-xl cursor-pointer"
+                  className={`px-8 py-3.5 rounded-full font-black text-base shadow-xl transition-all ${
+                    bothTeamNamesReady
+                      ? 'bg-gradient-to-l from-[#FFB703] to-[#FF6B00] text-white cursor-pointer'
+                      : 'bg-slate-200 text-slate-600 border-2 border-rose-300 cursor-not-allowed'
+                  }`}
                 >
-                  ابدأ لوحة الـ 36 سؤال 🔥
+                  {bothTeamNamesReady
+                    ? 'ابدأ لوحة الـ 36 سؤال 🔥'
+                    : 'سمّ الفريقين أولاً لبدء اللعب ✍️'}
                 </button>
               )}
             </div>
@@ -634,18 +678,20 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
       {/* BOTTOM SCORE BAR */}
       <div className="bg-white border-t-2 border-amber-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shrink-0 shadow-[0_-6px_20px_rgba(36,20,29,0.06)]">
         {[
-          { num: 1 as const, name: team1Name, setName: setTeam1Name, score: team1Score },
-          { num: 2 as const, name: team2Name, setName: setTeam2Name, score: team2Score },
+          { num: 1 as const, name: team1Name, setName: setTeam1Name, fallback: 'الفريق الأول (اضغط للتسمية)', score: team1Score },
+          { num: 2 as const, name: team2Name, setName: setTeam2Name, fallback: 'الفريق الثاني (اضغط للتسمية)', score: team2Score },
         ].map((t) => (
           <div key={t.num} className="flex items-center gap-3">
             {editingTeam === t.num ? (
               <input
                 type="text"
                 autoFocus
+                maxLength={24}
                 value={t.name}
                 onChange={(e) => t.setName(e.target.value)}
                 onBlur={() => setEditingTeam(null)}
                 onKeyDown={(e) => e.key === 'Enter' && setEditingTeam(null)}
+                placeholder="اكتب اسم الفريق..."
                 className="rounded-xl bg-[#FFF8EE] border border-[#FF6B00] px-3 py-1.5 text-sm font-black text-[#24141D]"
               />
             ) : (
@@ -657,7 +703,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
                     : 'bg-[#FFF8EE] text-[#24141D] border-amber-200'
                 }`}
               >
-                <span>{t.name}</span>
+                <span>{t.name.trim() || t.fallback}</span>
                 <span
                   className={`px-2.5 py-0.5 rounded-lg tabular-nums ${
                     activeTurn === t.num ? 'bg-black/20 text-white' : 'bg-white text-[#D9480F]'

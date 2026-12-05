@@ -5,6 +5,7 @@ import { JamrFlameLogo } from './FestiveDecor';
 import {
   AVATAR_BG_PRESETS,
   CHARACTER_AVATARS,
+  CHARACTERS_ENABLED,
   DEFAULT_AVATAR_BG,
   DEFAULT_AVATAR_ID,
   resolveAvatarBgCss,
@@ -70,7 +71,9 @@ export const NameOnboardingModal: React.FC<NameOnboardingModalProps> = ({
           </div>
           <h2 className="text-2xl font-black text-[#23140E] mb-1">أهلاً بك في جَمْر 🔥</h2>
           <p className="text-xs sm:text-sm text-[#5A3E32] font-readex leading-relaxed">
-            اكتب اسمك المستعار واختر شخصيتك وخلفية صورتك لتتفاعل معك في كل فوز وشات!
+            {CHARACTERS_ENABLED
+              ? 'اكتب اسمك المستعار واختر شخصيتك وخلفية صورتك لتتفاعل معك في كل فوز وشات!'
+              : 'اكتب اسمك المستعار للبدء في الألعاب الجماعية أونلاين وأوفلاين!'}
           </p>
         </div>
 
@@ -94,6 +97,7 @@ export const NameOnboardingModal: React.FC<NameOnboardingModalProps> = ({
             {error && <p className="text-xs text-rose-600 mt-1.5 font-bold">{error}</p>}
           </div>
 
+          {CHARACTERS_ENABLED && (
           <div>
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
               <label className="text-xs font-extrabold text-orange-700">
@@ -146,8 +150,10 @@ export const NameOnboardingModal: React.FC<NameOnboardingModalProps> = ({
               })}
             </div>
           </div>
+          )}
 
           {/* Background Color Swatch Picker */}
+          {CHARACTERS_ENABLED && (
           <div className="p-3 rounded-2xl bg-[#FFF8EE] border border-amber-200 space-y-2">
             <div className="flex items-center justify-between text-xs font-extrabold text-[#5A3E32]">
               <span className="inline-flex items-center gap-1.5">
@@ -198,6 +204,7 @@ export const NameOnboardingModal: React.FC<NameOnboardingModalProps> = ({
               </label>
             </div>
           </div>
+          )}
 
           <button
             type="submit"

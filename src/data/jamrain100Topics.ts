@@ -23,13 +23,19 @@ export const WORLD_CUP_COVER_IMAGE = '/assets/aistudio/_____________________31_O
 
 export const TRANSPARENT_LOGO_TOPIC_IDS = new Set<string>([
   'top_roshn_league',
+  'top_saudi_national',
+  'top_premier_league',
   'top_champions_league',
+  'top_football_legends',
   'top_basketball',
   'top_f1',
   'top_combat',
   'top_olympics',
   'top_spacetoon',
   'top_animation',
+  'top_disney',
+  'top_marvel',
+  'top_one_piece',
   'top_superheroes',
   'top_youtube_creators',
   'top_tech_devices',
@@ -42,6 +48,10 @@ export const TRANSPARENT_LOGO_TOPIC_IDS = new Set<string>([
   'top_pubg',
   'top_playstation',
   'top_nintendo',
+  'top_souls',
+  'top_rlcs',
+  'top_valorant',
+  'top_overwatch',
 ]);
 
 export function getDefaultTopicCoverImage(topicId: string): string | undefined {

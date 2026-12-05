@@ -22,9 +22,15 @@ import { SoundFX } from '../utils/soundFx';
 import { FestiveHeroArtwork } from './FestiveDecor';
 import { CharacterAvatar } from './CharacterAvatar';
 import { useCharacterReaction } from '../context/CharacterReactionContext';
-import { AVATAR_BG_PRESETS, CHARACTER_AVATARS, resolveCharacterAvatar } from '../data/characterAvatars';
+import {
+  AVATAR_BG_PRESETS,
+  CHARACTER_AVATARS,
+  CHARACTERS_ENABLED,
+  resolveCharacterAvatar,
+} from '../data/characterAvatars';
 import { isPlusActive } from '../utils/plusManager';
 import { PlayerNameWithPlus } from './PlusBadge';
+import { EduModeHub } from './EduModeHub';
 
 interface HomeScreenProps {
   games: GameConfig[];
@@ -133,30 +139,32 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             </div>
 
             <div className="flex items-center gap-4">
-              <button
-                type="button"
-                onClick={() => {
-                  SoundFX.playTileSelect();
-                  setShowAvatarDrawer((v) => !v);
-                  triggerReaction('excited', 'شخصيتك جاهزة! ✨', 1800);
-                }}
-                title="اضغط لتغيير شخصيتك وخلفية صورتك"
-                className="cursor-pointer shrink-0 focus:outline-none"
-              >
-                <CharacterAvatar
-                  avatarId={playerAvatar}
-                  backgroundColor={playerAvatarBg}
-                  size={74}
-                  mood={mood}
-                  reactionKey={reactionKey}
-                  bubbleText={bubbleText}
-                  showBubble
-                  isPlus={hasPlus}
-                  plusGlow={hasPlus ? plusStatus.glow : undefined}
-                  plusFrame={hasPlus ? plusStatus.avatarFrame : undefined}
-                  plusAnimation={hasPlus ? plusStatus.avatarAnimation : undefined}
-                />
-              </button>
+              {CHARACTERS_ENABLED && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    SoundFX.playTileSelect();
+                    setShowAvatarDrawer((v) => !v);
+                    triggerReaction('excited', 'شخصيتك جاهزة! ✨', 1800);
+                  }}
+                  title="اضغط لتغيير شخصيتك وخلفية صورتك"
+                  className="cursor-pointer shrink-0 focus:outline-none"
+                >
+                  <CharacterAvatar
+                    avatarId={playerAvatar}
+                    backgroundColor={playerAvatarBg}
+                    size={74}
+                    mood={mood}
+                    reactionKey={reactionKey}
+                    bubbleText={bubbleText}
+                    showBubble
+                    isPlus={hasPlus}
+                    plusGlow={hasPlus ? plusStatus.glow : undefined}
+                    plusFrame={hasPlus ? plusStatus.avatarFrame : undefined}
+                    plusAnimation={hasPlus ? plusStatus.avatarAnimation : undefined}
+                  />
+                </button>
+              )}
               <div className="space-y-1 min-w-0">
                 <h1 className="text-3xl sm:text-5xl font-black text-[#23140E] leading-tight [text-wrap:balance]">
                   حيّاك يا{' '}
@@ -217,22 +225,24 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={() => {
-                  SoundFX.playClick();
-                  setShowAvatarDrawer((v) => !v);
-                }}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-amber-50 border border-amber-200 text-xs sm:text-sm font-extrabold text-orange-700 cursor-pointer shadow-xs transition-colors"
-              >
-                <CharacterAvatar
-                  avatarId={playerAvatar}
-                  backgroundColor={playerAvatarBg}
-                  size={24}
-                  interactive={false}
-                />
-                <span>تغيير الشخصية والخلفية</span>
-              </button>
+              {CHARACTERS_ENABLED && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    SoundFX.playClick();
+                    setShowAvatarDrawer((v) => !v);
+                  }}
+                  className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white hover:bg-amber-50 border border-amber-200 text-xs sm:text-sm font-extrabold text-orange-700 cursor-pointer shadow-xs transition-colors"
+                >
+                  <CharacterAvatar
+                    avatarId={playerAvatar}
+                    backgroundColor={playerAvatarBg}
+                    size={24}
+                    interactive={false}
+                  />
+                  <span>تغيير الشخصية والخلفية</span>
+                </button>
+              )}
 
               {hasPlus && (
                 <>
@@ -268,7 +278,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     🎯 {games.length} ألعاب جماعية
                   </span>
                   <span className="px-3 py-2 rounded-xl bg-white/80 border border-amber-200 text-xs font-black text-amber-700">
-                    📚 1,200+ سؤال موثّق
+                    📚 1,400+ سؤال موثّق
                   </span>
                   <span className="px-3 py-2 rounded-xl bg-white/80 border border-emerald-200 text-xs font-black text-emerald-700">
                     👥 حتى 100 لاعب بالغرفة
@@ -277,7 +287,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
               )}
             </div>
 
-            {showAvatarDrawer && (
+            {CHARACTERS_ENABLED && showAvatarDrawer && (
               <div className="p-4 rounded-2xl bg-white/95 border-2 border-amber-300 shadow-lg space-y-3">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-black text-[#23140E]">
                   <span>اختر شخصيتك الكرتونية:</span>
@@ -439,49 +449,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         </section>
       )}
 
-      {/* Most Played Featured Section */}
-      {!eduMode && games.some((g) => g.isMostPlayed && g.isActive && !g.underMaintenance) && (
-        <section className="space-y-3">
-          <div className="flex items-center gap-2">
-            <Flame className="w-5 h-5 text-orange-500" />
-            <h2 className="text-lg sm:text-xl font-black text-[#23140E]">الأكثر لعباً 🔥</h2>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-            {games
-              .filter((g) => g.isMostPlayed && g.isActive && !g.underMaintenance)
-              .map((g) => (
-                <button
-                  key={`most_${g.id}`}
-                  type="button"
-                  onClick={() => handleCardClick(g)}
-                  className="text-right rounded-2xl bg-gradient-to-l from-amber-50 to-orange-50/80 hover:from-amber-100 hover:to-orange-100 border-2 border-orange-300 p-3.5 flex items-center gap-3 shadow-xs cursor-pointer transition"
-                >
-                  <div className="w-12 h-12 rounded-xl bg-white border border-amber-200 flex items-center justify-center overflow-hidden shrink-0">
-                    {g.imageUrl ? (
-                      <img src={g.imageUrl} alt={g.title} className="w-full h-full object-cover" />
-                    ) : (
-                      <span className="text-2xl">{g.icon}</span>
-                    )}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-sm font-black text-[#23140E] truncate">{g.title}</div>
-                    <div className="text-[11px] font-bold text-orange-700 truncate">{g.subtitle}</div>
-                  </div>
-                </button>
-              ))}
-          </div>
-        </section>
-      )}
-
-      {/* Filter Tabs + Games Grid (or Educational Mode Empty State) */}
+      {/* Educational Mode Hub or Standard Games Grid */}
       {eduMode ? (
-        <section className="rounded-3xl bg-white border-2 border-emerald-300 p-8 sm:p-10 text-center space-y-3 shadow-sm">
-          <div className="text-4xl">🌿</div>
-          <h2 className="text-xl sm:text-2xl font-black text-emerald-950">الوضع التعليمي مفعّل</h2>
-          <p className="text-sm text-emerald-800 font-readex max-w-md mx-auto leading-relaxed">
-            تم تحويل مظهر المنصة إلى اللون الأخضر وإخفاء جميع الألعاب. يمكنك استعادة الوضع العادي في أي وقت عبر زر «إزالة الوضع التعليمي» من قائمة «المزيد».
-          </p>
-        </section>
+        <EduModeHub />
       ) : (
       <section className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
@@ -556,16 +526,9 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         <span>🔧 تحت التعديل والصيانة</span>
                       </span>
                     ) : (
-                      <>
-                        {game.isMostPlayed && (
-                          <span className="text-[11px] font-black text-white bg-gradient-to-l from-orange-500 to-rose-500 px-2.5 py-0.5 rounded-xl shadow">
-                            الأكثر لعباً 🔥
-                          </span>
-                        )}
-                        <span className="text-xs font-black text-[#23140E] bg-white/90 backdrop-blur-xs px-3 py-1.5 rounded-xl border border-amber-200 shadow-xs">
-                          {game.tags[0] || game.category}
-                        </span>
-                      </>
+                      <span className="text-xs font-black text-[#23140E] bg-white/90 backdrop-blur-xs px-3 py-1.5 rounded-xl border border-amber-200 shadow-xs">
+                        {game.tags[0] || game.category}
+                      </span>
                     )}
                   </div>
                 </div>

@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { resolveAvatarBgCss, resolveCharacterAvatar } from '../data/characterAvatars';
+import { CHARACTERS_ENABLED, resolveAvatarBgCss, resolveCharacterAvatar } from '../data/characterAvatars';
 import { CharacterMood } from '../context/CharacterReactionContext';
 import { PlusGlowConfig } from '../types/jamr';
 import { getGlowStyleForPlayer, PLUS_AVATAR_FRAMES } from '../utils/plusManager';
@@ -30,7 +30,12 @@ function hashSeed(input: string): number {
   return h;
 }
 
-export const CharacterAvatar: React.FC<CharacterAvatarProps> = ({
+export const CharacterAvatar: React.FC<CharacterAvatarProps> = (props) => {
+  if (!CHARACTERS_ENABLED) return null;
+  return <CharacterAvatarInner {...props} />;
+};
+
+const CharacterAvatarInner: React.FC<CharacterAvatarProps> = ({
   avatarId,
   backgroundColor,
   size = 44,

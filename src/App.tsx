@@ -27,7 +27,6 @@ import { TvCastModal } from './components/TvCastModal';
 import { AvatarCropperModal } from './components/AvatarCropperModal';
 import { SecretCodesModal, ActiveCheatEntry, loadActiveCheats } from './components/SecretCodesModal';
 import { FriendsAndNotificationsModal } from './components/FriendsAndNotificationsModal';
-import { RoomQrModal } from './components/RoomQrModal';
 import { JamrLiveStudio } from './components/JamrLiveStudio';
 import { CharacterReactionProvider } from './context/CharacterReactionContext';
 import {
@@ -136,7 +135,6 @@ export default function App() {
   } | null>(null);
   const [showSecretCodesModal, setShowSecretCodesModal] = useState(false);
   const [showAvatarCropperModal, setShowAvatarCropperModal] = useState(false);
-  const [showQrGeneratorModal, setShowQrGeneratorModal] = useState(false);
   const [friendsModalTab, setFriendsModalTab] = useState<'friends' | 'notifications' | null>(null);
   const [maintenanceGame, setMaintenanceGame] = useState<GameConfig | null>(null);
   const [eduMode, setEduMode] = useState<boolean>(() => loadEduMode());
@@ -682,7 +680,6 @@ export default function App() {
             setTvCastState({ mode: 'tv_screen', roomCode: activeRoomCode || undefined })
           }
           onOpenSecretCodes={() => setShowSecretCodesModal(true)}
-          onOpenQrGenerator={() => setShowQrGeneratorModal(true)}
           onOpenReport={() => setShowReportModal(true)}
           eduMode={eduMode}
           onRemoveEduMode={handleRemoveEduMode}
@@ -963,14 +960,6 @@ export default function App() {
               setShowAvatarCropperModal(false);
             }}
             onClose={() => setShowAvatarCropperModal(false)}
-          />
-        )}
-
-        {showQrGeneratorModal && (
-          <RoomQrModal
-            initialRoomCode={activeRoomCode || undefined}
-            onQuickJoinCode={handleJoinRoomDirect}
-            onClose={() => setShowQrGeneratorModal(false)}
           />
         )}
 

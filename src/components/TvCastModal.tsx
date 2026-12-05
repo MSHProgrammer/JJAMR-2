@@ -5,7 +5,6 @@ import {
   Mail,
   Monitor,
   Play,
-  QrCode,
   Sparkles,
   Tv,
   Users,
@@ -13,7 +12,6 @@ import {
 } from 'lucide-react';
 import { RoomState, TvCastSession } from '../types/jamr';
 import { apiFetchJson } from '../utils/apiClient';
-import { buildTvPairUrl, generateLuxuryGoldQrDataUrl } from '../utils/qrHelper';
 import { AccountSessionState, isPlusActive } from '../utils/plusManager';
 import { JamrPlusStatus } from '../types/jamr';
 import { SoundFX } from '../utils/soundFx';
@@ -50,7 +48,6 @@ export const TvCastModal: React.FC<TvCastModalProps> = ({
   // TV screen state
   const [tvSession, setTvSession] = useState<TvCastSession | null>(null);
   const [liveRoom, setLiveRoom] = useState<RoomState | null>(null);
-  const [luxuryQrUrl, setLuxuryQrUrl] = useState<string>('');
   const [tvAuthEmail, setTvAuthEmail] = useState(accountSession?.email || '');
   const [tvAuthPassword, setTvAuthPassword] = useState('');
   const [tvAuthSignedIn, setTvAuthSignedIn] = useState(Boolean(accountSession));
@@ -82,10 +79,7 @@ export const TvCastModal: React.FC<TvCastModalProps> = ({
     if (res.ok && res.data?.session) {
       setTvSession(res.data.session);
       setRemoteTvCode((prev) => prev || res.data!.session!.tvCode);
-      const qr = await generateLuxuryGoldQrDataUrl(buildTvPairUrl(res.data.session.tvCode), 420);
-      setLuxuryQrUrl(qr);
     } else {
-      // Offline / local fallback code & QR preview
       const fallbackCode = `TV${Math.random().toString(36).slice(2, 6).toUpperCase()}`;
       setTvSession({
         tvCode: fallbackCode,
@@ -94,8 +88,6 @@ export const TvCastModal: React.FC<TvCastModalProps> = ({
         createdAt: Date.now(),
         updatedAt: Date.now(),
       });
-      const qr = await generateLuxuryGoldQrDataUrl(buildTvPairUrl(fallbackCode), 420);
-      setLuxuryQrUrl(qr);
     }
   };
 
@@ -288,7 +280,7 @@ export const TvCastModal: React.FC<TvCastModalProps> = ({
             }`}
           >
             <Monitor className="w-4 h-4" />
-            <span>وضع شاشة التلفاز (عرض الباركود)</span>
+            <span>وضع شاشة التلفاز (كود الربط)</span>
           </button>
           <button
             type="button"
@@ -383,30 +375,26 @@ export const TvCastModal: React.FC<TvCastModalProps> = ({
                 </div>
               </div>
             ) : (
-              /* TV PAIRING SCREEN: Luxury Dark-Gold QR + Optional Email/Password Login on TV */
+              /* TV PAIRING SCREEN: Luxury Dark-Gold Code + Optional Email/Password Login on TV */
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-                {/* Luxury Gold QR Display */}
-                <div className="lg:col-span-6 rounded-3xl bg-gradient-to-br from-[#181209] via-[#0B0906] to-[#1D1408] border-2 border-amber-400/75 p-6 text-center space-y-4 shadow-[0_0_45px_rgba(251,191,36,0.24)]">
+                {/* Luxury Gold Pairing Code Display */}
+                <div className="lg:col-span-6 rounded-3xl bg-gradient-to-br from-[#181209] via-[#0B0906] to-[#1D1408] border-2 border-amber-400/75 p-6 text-center space-y-5 shadow-[0_0_45px_rgba(251,191,36,0.24)]">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[11px] font-black">
                     <Sparkles className="w-3.5 h-3.5" />
-                    <span>باركود جَمْر الفاخر للشاشة</span>
+                    <span>ربط شاشة التلفاز الذكي</span>
                   </div>
 
-                  <div className="mx-auto w-56 h-56 sm:w-64 sm:h-64 rounded-3xl bg-[#0C0906] p-3 border-2 border-amber-400 shadow-[0_0_30px_rgba(251,191,36,0.38)] flex items-center justify-center">
-                    {luxuryQrUrl ? (
-                      <img src={luxuryQrUrl} alt="TV Luxury QR" className="w-full h-full rounded-2xl" />
-                    ) : (
-                      <QrCode className="w-20 h-20 text-amber-400 animate-pulse" />
-                    )}
+                  <div className="mx-auto w-24 h-24 rounded-3xl bg-[#0C0906] border-2 border-amber-400 shadow-[0_0_30px_rgba(251,191,36,0.38)] flex items-center justify-center">
+                    <Tv className="w-12 h-12 text-amber-400" />
                   </div>
 
-                  <div className="space-y-1">
+                  <div className="space-y-2">
                     <div className="text-xs text-amber-200/80">كود ربط الشاشة السريع:</div>
-                    <div className="text-3xl font-mono font-black tracking-[0.22em] text-amber-400">
+                    <div className="text-4xl font-mono font-black tracking-[0.22em] text-amber-400 py-2">
                       {loadingCreate ? '...' : tvSession?.tvCode || '------'}
                     </div>
                     <p className="text-[11px] text-amber-100/75 leading-relaxed">
-                      امسح الباركود الذهبي بجوالك لدخول الموقع، ثم اضغط زر <span className="font-black text-amber-300">«بث»</span> ليظهر اللعب هنا مباشرة!
+                      أدخل هذا الكود في جوالك داخل تبويب التحكم ثم اضغط <span className="font-black text-amber-300">«بث»</span> ليظهر اللعب هنا مباشرة!
                     </p>
                   </div>
                 </div>
@@ -416,7 +404,7 @@ export const TvCastModal: React.FC<TvCastModalProps> = ({
                   <div className="space-y-1">
                     <h3 className="text-base font-black text-amber-300">تسجيل الدخول من الشاشة</h3>
                     <p className="text-xs text-amber-100/75 leading-relaxed">
-                      أدخل إيميلك وكلمة السر على شاشة التلفاز أو امسح الباركود الفخم بجوالك للربط الفوري.
+                      أدخل إيميلك وكلمة السر على شاشة التلفاز أو استخدم كود الربط السريع من جوالك.
                     </p>
                   </div>
 
@@ -484,7 +472,7 @@ export const TvCastModal: React.FC<TvCastModalProps> = ({
                 <Users className="w-8 h-8 text-amber-400 mx-auto" />
                 <h3 className="text-lg font-black text-amber-300">ربط جوالك بالشاشة والضغط على «بث»</h3>
                 <p className="text-xs text-amber-100/75">
-                  أدخل كود الشاشة الظاهر أسفل الباركود الذهبي وكود غرفتك ثم اضغط زر بث لعرض لعبكم مباشرة!
+                  أدخل كود الشاشة الظاهر على التلفاز وكود غرفتك ثم اضغط زر بث لعرض لعبكم مباشرة!
                 </p>
               </div>
 

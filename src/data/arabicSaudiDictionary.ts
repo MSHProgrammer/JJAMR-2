@@ -1,5 +1,5 @@
 import type { IsmFieldKey } from '../types/jamr.ts';
-import { normalizeArabic, wordStartsWithLetter } from '../utils/arabicNormalize.ts';
+import { ismWordStartsWithLetter, normalizeArabic } from '../utils/arabicNormalize.ts';
 
 interface DictionarySection {
   fusha: string[];
@@ -363,7 +363,7 @@ export function checkArabicSaudiDictionary(
   field: IsmFieldKey
 ): DictionaryCheckResult {
   const clean = (word || '').trim();
-  const validStart = wordStartsWithLetter(clean, targetLetter);
+  const validStart = ismWordStartsWithLetter(clean, targetLetter);
   if (!clean || !validStart) {
     return { validStart: false, knownInIndex: false, source: null };
   }

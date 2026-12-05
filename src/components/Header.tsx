@@ -13,7 +13,6 @@ import {
   KeyRound,
   AlertTriangle,
   Camera,
-  QrCode,
   Crown,
   LogIn,
   Tv,
@@ -27,6 +26,7 @@ import { useCharacterReaction } from '../context/CharacterReactionContext';
 import {
   AVATAR_BG_PRESETS,
   CHARACTER_AVATARS,
+  CHARACTERS_ENABLED,
   resolveCharacterAvatar,
 } from '../data/characterAvatars';
 import { JamrPlusStatus } from '../types/jamr';
@@ -57,7 +57,6 @@ interface HeaderProps {
   onOpenAuthModal: () => void;
   onOpenTvCast: () => void;
   onOpenSecretCodes: () => void;
-  onOpenQrGenerator: () => void;
   onOpenReport: () => void;
   eduMode?: boolean;
   onRemoveEduMode?: () => void;
@@ -106,7 +105,6 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenAuthModal,
   onOpenTvCast,
   onOpenSecretCodes,
-  onOpenQrGenerator,
   onOpenReport,
   eduMode = false,
   onRemoveEduMode,
@@ -173,29 +171,31 @@ export const Header: React.FC<HeaderProps> = ({
 
         {/* Center Zone: Reactive Character Companion + Plus Badge + Match / Name */}
         <div className="relative flex items-center justify-center gap-2 min-w-0">
-          <button
-            type="button"
-            onClick={() => {
-              SoundFX.playClick();
-              setShowAvatarMenu((s) => !s);
-            }}
-            title={`شخصيتك (${avatarInfo.tagline}) — اضغط للتغيير`}
-            className="cursor-pointer rounded-full focus:outline-none"
-          >
-            <CharacterAvatar
-              avatarId={playerAvatar}
-              backgroundColor={playerAvatarBg}
-              size={40}
-              mood={mood}
-              reactionKey={reactionKey}
-              bubbleText={bubbleText}
-              showBubble
-              isPlus={hasPlus}
-              plusGlow={hasPlus ? plusStatus.glow : undefined}
-              plusFrame={hasPlus ? plusStatus.avatarFrame : undefined}
-              plusAnimation={hasPlus ? plusStatus.avatarAnimation : undefined}
-            />
-          </button>
+          {CHARACTERS_ENABLED && (
+            <button
+              type="button"
+              onClick={() => {
+                SoundFX.playClick();
+                setShowAvatarMenu((s) => !s);
+              }}
+              title={`شخصيتك (${avatarInfo.tagline}) — اضغط للتغيير`}
+              className="cursor-pointer rounded-full focus:outline-none"
+            >
+              <CharacterAvatar
+                avatarId={playerAvatar}
+                backgroundColor={playerAvatarBg}
+                size={40}
+                mood={mood}
+                reactionKey={reactionKey}
+                bubbleText={bubbleText}
+                showBubble
+                isPlus={hasPlus}
+                plusGlow={hasPlus ? plusStatus.glow : undefined}
+                plusFrame={hasPlus ? plusStatus.avatarFrame : undefined}
+                plusAnimation={hasPlus ? plusStatus.avatarAnimation : undefined}
+              />
+            </button>
+          )}
 
           {isInMatch ? (
             <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs sm:text-sm font-black whitespace-nowrap shadow-sm">
@@ -246,7 +246,7 @@ export const Header: React.FC<HeaderProps> = ({
           )}
 
           {/* Quick Character Popover (Studio Upload ONLY for Plus subscribers) */}
-          {showAvatarMenu && (
+          {CHARACTERS_ENABLED && showAvatarMenu && (
             <>
               <div className="fixed inset-0 z-40" onClick={() => setShowAvatarMenu(false)} />
               <div className="absolute top-12 left-1/2 -translate-x-1/2 z-50 w-80 max-w-[92vw] rounded-2xl bg-white border-2 border-amber-300 shadow-2xl p-3.5 space-y-3">
@@ -537,19 +537,6 @@ export const Header: React.FC<HeaderProps> = ({
                 >
                   <KeyRound className="w-4 h-4 text-amber-600" />
                   <span>أكواد سرية 🔐</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    SoundFX.playClick();
-                    setShowMoreMenu(false);
-                    onOpenQrGenerator();
-                  }}
-                  className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl hover:bg-[#FFF8EE] text-[#23140E] text-xs font-black cursor-pointer"
-                >
-                  <QrCode className="w-4 h-4 text-orange-500" />
-                  <span>منشئ QR للغرف 📱</span>
                 </button>
 
                 <div className="border-t border-amber-100 my-1" />

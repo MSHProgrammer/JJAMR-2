@@ -7,7 +7,6 @@ import {
   Undo2,
   Redo2,
   Trash2,
-  QrCode,
   Copy,
   Check,
   UserPlus,
@@ -32,7 +31,6 @@ import {
 } from '../../data/brokenTvPrompts';
 import { SoundFX } from '../../utils/soundFx';
 import { useCharacterReaction } from '../../context/CharacterReactionContext';
-import { generateRoomQrDataUrl } from '../../utils/qrHelper';
 
 interface BrokenTvEngineProps {
   mode: 'offline' | 'online';
@@ -114,10 +112,10 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
 
   // Modals & UI helpers
   const [showHowToPlay, setShowHowToPlay] = useState(false);
-  const [showQrModal, setShowQrModal] = useState(false);
-  const [localQrUrl, setLocalQrUrl] = useState('');
   const [joinError, setJoinError] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
+  const revealCardTopRef = useRef<HTMLDivElement | null>(null);
+  const revealBottomRef = useRef<HTMLDivElement | null>(null);
 
   // Write & Guess inputs
   const [promptInput, setPromptInput] = useState('');
@@ -186,6 +184,9 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
     setRedoStack([]);
   }, [activePhase, offlineStep, offlinePlayerTurn, offlinePassReady]);
 
+  const activeRevealChainIdx = isOnline && bt ? bt.revealChainIndex : offlineRevealChain;
+  const activeRevealStepIdx = isOnline && bt ? bt.revealStepIndex : offlineRevealStep;
+
   // Confetti + character celebration on Podium & phase transitions
   useEffect(() => {
     if (activePhase === 'podium') {
@@ -196,6 +197,27 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
       triggerReaction('excited', 'شوفوا الإبداع! 😂', 2400);
     }
   }, [activePhase, triggerReaction]);
+
+  // Auto-scroll smoothly downward whenever a new guess or drawing is revealed in SCREEN 7: REVEAL
+  useEffect(() => {
+    if (activePhase !== 'reveal') return;
+    if (activeRevealStepIdx === 0) {
+      const t = window.setTimeout(() => {
+        revealCardTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 90);
+      return () => clearTimeout(t);
+    }
+    const t1 = window.setTimeout(() => {
+      revealBottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }, 120);
+    const t2 = window.setTimeout(() => {
+      revealBottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    }, 360);
+    return () => {
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [activePhase, activeRevealChainIdx, activeRevealStepIdx]);
 
   const getPointerPos = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const canvas = canvasRef.current!;
@@ -399,14 +421,6 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
     : false;
 
   const inviteUrl = `${typeof window !== 'undefined' ? window.location.origin : ''}?room=${displayRoomCode.replace('-', '')}`;
-
-  useEffect(() => {
-    const clean = displayRoomCode.replace(/[^A-Z0-9]/gi, '');
-    if (!clean) return;
-    void generateRoomQrDataUrl(clean, { dark: '#24141D', light: '#FFFBF5', width: 220 })
-      .then((url) => setLocalQrUrl(url))
-      .catch(() => {});
-  }, [displayRoomCode]);
 
   // Auto-submit once if timer hits 0 during write, draw, or guess
   useEffect(() => {
@@ -697,25 +711,13 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5">
-                <button
-                  onClick={copyInvite}
-                  className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#FFB703] text-[#24141D] font-black text-xs border-2 border-[#24141D] shadow-[2px_3px_0px_#24141D] cursor-pointer"
-                >
-                  {copiedLink ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                  <span>{copiedLink ? 'تم النسخ!' : 'نسخ الرابط'}</span>
-                </button>
-                <button
-                  onClick={() => {
-                    SoundFX.playClick();
-                    setShowQrModal(true);
-                  }}
-                  className="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#0D9488] text-white font-black text-xs border-2 border-[#24141D] shadow-[2px_3px_0px_#24141D] cursor-pointer"
-                >
-                  <QrCode className="w-4 h-4" />
-                  <span>باركود QR</span>
-                </button>
-              </div>
+              <button
+                onClick={copyInvite}
+                className="w-full flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#FFB703] text-[#24141D] font-black text-xs border-2 border-[#24141D] shadow-[2px_3px_0px_#24141D] cursor-pointer"
+              >
+                {copiedLink ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                <span>{copiedLink ? 'تم النسخ!' : 'نسخ رابط الدعوة 🔗'}</span>
+              </button>
 
               {/* Time Pace Selector */}
               <div className="space-y-2 pt-2 border-t-2 border-[#24141D]/15">
@@ -1210,7 +1212,10 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
                   : 'إلى منصة الجوائز 🏆';
 
               return (
-                <div className="bg-white border-[3px] border-[#24141D] rounded-3xl p-6 shadow-[6px_7px_0px_#24141D] space-y-5">
+                <div
+                  ref={revealCardTopRef}
+                  className="bg-white border-[3px] border-[#24141D] rounded-3xl p-6 shadow-[6px_7px_0px_#24141D] space-y-5"
+                >
                   <div className="flex flex-wrap items-center justify-between gap-3 border-b-2 border-[#24141D]/15 pb-4">
                     <div>
                       <span className="text-xs font-black text-[#0D9488] tabular-nums">
@@ -1338,6 +1343,7 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
                       يتحكم منشئ الغرفة بكشف الخطوات والسلاسل التالية 👑
                     </div>
                   )}
+                  <div ref={revealBottomRef} className="h-2" />
                 </div>
               );
             })()}
@@ -1385,41 +1391,6 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
           </div>
         )}
       </div>
-
-      {/* QR Code Modal */}
-      {showQrModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#24141D]/55 backdrop-blur-sm p-4">
-          <div className="w-full max-w-sm bg-[#FFFBF5] text-[#24141D] border-[3px] border-[#24141D] rounded-3xl p-6 shadow-[6px_7px_0px_#24141D] text-center space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-lg font-black">اعزم مجموعتك 📲</h3>
-              <button
-                onClick={() => setShowQrModal(false)}
-                className="p-1.5 rounded-xl bg-white border-2 border-[#24141D] cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="bg-white p-4 rounded-2xl border-2 border-[#24141D] inline-block mx-auto">
-              {localQrUrl ? (
-                <img src={localQrUrl} alt="QR Code" width={180} height={180} />
-              ) : (
-                <div className="w-[180px] h-[180px] flex items-center justify-center text-xs font-black">
-                  جاري التوليد...
-                </div>
-              )}
-            </div>
-            <p className="text-xs font-bold">
-              امسح الباركود بكاميرا الجوال أو انسخ الرابط للدخول الفوري لغرفة {displayRoomCode}
-            </p>
-            <button
-              onClick={copyInvite}
-              className="w-full py-3 rounded-xl bg-[#0D9488] text-white font-black text-sm border-2 border-[#24141D] shadow-[2px_3px_0px_#24141D] cursor-pointer"
-            >
-              {copiedLink ? 'تم نسخ الرابط ✅' : 'مشاركة رابط الدعوة 🔗'}
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* How To Play Modal */}
       {showHowToPlay && (
