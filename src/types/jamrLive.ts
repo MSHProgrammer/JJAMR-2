@@ -86,6 +86,7 @@ export interface LiveRoundState {
   promptTitle: string;
   promptSubtitle?: string;
   promptVisual?: string; // emoji, flag, scrambled letters, chain word, sequence
+  promptImage?: string; // image URL for visual Jamrain questions
   options?: string[];
   acceptedAnswers: string[];
   revealAnswerLabel?: string;

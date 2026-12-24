@@ -1312,6 +1312,16 @@ export const JamrLiveStudio: React.FC<JamrLiveStudioProps> = ({
                       )}
                     </div>
 
+                    {round.promptImage && (
+                      <div className="rounded-2xl bg-white border border-zinc-800 p-3 flex items-center justify-center shadow-lg">
+                        <img
+                          src={round.promptImage}
+                          alt="صورة السؤال"
+                          className="max-h-48 sm:max-h-56 max-w-full object-contain rounded-xl"
+                        />
+                      </div>
+                    )}
+
                     {round.promptVisual && (
                       <div className="rounded-2xl bg-[#12121C] border border-zinc-800 py-5 px-4 text-center">
                         <div className="text-4xl sm:text-5xl font-black tracking-widest text-white select-none">

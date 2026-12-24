@@ -59,6 +59,7 @@ export interface Question {
   id: string;
   topicId: string;
   points: 200 | 400 | 600 | number;
+  difficulty?: 'normal' | 'legendary';
   question: string;
   answer: string;
   hint?: string;
@@ -75,6 +76,7 @@ export interface JamrainFactItem {
   a: string;
   hint?: string;
   explanation?: string;
+  image?: string;
 }
 
 export interface JamrainTopicSpec {
@@ -86,6 +88,7 @@ export interface JamrainTopicSpec {
   tier200: JamrainFactItem[];
   tier400: JamrainFactItem[];
   tier600: JamrainFactItem[];
+  tierLegendary?: JamrainFactItem[];
 }
 
 export interface BarrahCategory {

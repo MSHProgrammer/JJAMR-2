@@ -122,7 +122,7 @@ function loadAndReconcileStore(): DataStoreSnapshot {
       const cleanedTags = Array.isArray(g.tags)
         ? g.tags
             .filter((t) => t !== 'الأكثر لعباً 🔥' && t !== 'الأكثر لعباً')
-            .map((t) => (g.id === 'jamrain' && t === '100 موضوع' ? '117 موضوع' : t))
+            .map((t) => (g.id === 'jamrain' && (t === '100 موضوع' || t === '117 موضوع') ? '122 موضوع' : t))
         : [];
       const baseGame: GameConfig = {
         ...g,
@@ -132,6 +132,9 @@ function loadAndReconcileStore(): DataStoreSnapshot {
           ? {
               subtitle: DEFAULT_GAMES.find((d) => d.id === 'jamrain')?.subtitle || g.subtitle,
               description: DEFAULT_GAMES.find((d) => d.id === 'jamrain')?.description || g.description,
+              rules: DEFAULT_GAMES.find((d) => d.id === 'jamrain')?.rules || g.rules,
+              specialMechanic:
+                DEFAULT_GAMES.find((d) => d.id === 'jamrain')?.specialMechanic || g.specialMechanic,
             }
           : {}),
       };
@@ -170,10 +173,29 @@ function loadAndReconcileStore(): DataStoreSnapshot {
       };
     });
 
+  const defaultQuestionMap = new Map(defaultQuestions.map((q) => [q.id, q]));
+
+  const reconciledQuestions = reconcileById(defaultQuestions, cleanedSavedQuestions).map((q) => {
+    const defQ = defaultQuestionMap.get(q.id);
+    if (defQ && !q.isWebResearched) {
+      return {
+        ...q,
+        points: defQ.points,
+        difficulty: defQ.difficulty,
+        question: defQ.question,
+        answer: defQ.answer,
+        hint: defQ.hint,
+        explanation: defQ.explanation,
+        image: defQ.image,
+      };
+    }
+    return q;
+  });
+
   const store: DataStoreSnapshot = {
     sections: reconcileById(DEFAULT_SECTIONS, parsed.sections),
     topics,
-    questions: reconcileById(defaultQuestions, cleanedSavedQuestions),
+    questions: reconciledQuestions,
     games,
     barrahCategories: reconcileById(DEFAULT_BARRAH_CATEGORIES, parsed.barrahCategories),
     reports: Array.isArray(parsed.reports) ? parsed.reports : [],

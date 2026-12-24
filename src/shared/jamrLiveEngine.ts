@@ -210,6 +210,7 @@ export function buildRoundForLiveGame(
             return {
               ...base,
               promptTitle: `[${spec.name}] ${picked.q}`,
+              promptImage: picked.image,
               hintText: picked.hint || picked.explanation || '',
               acceptedAnswers: expandJamrainAcceptedAnswers(picked.a),
               revealAnswerLabel: picked.a,

@@ -191,23 +191,27 @@ export default function App() {
     };
   }, [accountSession?.token]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const lastCatalogVersionRef = React.useRef<number | null>(null);
+
   const fetchCatalogData = useCallback(async () => {
-    const [catRes, jamRes] = await Promise.all([
-      apiFetchJson<{
-        games?: GameConfig[];
-        barrahCategories?: BarrahCategory[];
-      }>('/api/catalog'),
-      apiFetchJson<{
-        sections?: Section[];
-        topics?: Topic[];
-        questions?: Question[];
-      }>('/api/jamrain/data'),
-    ]);
+    const catRes = await apiFetchJson<{
+      catalogVersion?: number;
+      games?: GameConfig[];
+      barrahCategories?: BarrahCategory[];
+    }>('/api/catalog');
+
+    let shouldFetchJamrain = lastCatalogVersionRef.current === null;
 
     if (catRes.ok && catRes.data) {
       if (Array.isArray(catRes.data.games) && catRes.data.games.length > 0) setGames(catRes.data.games);
       if (Array.isArray(catRes.data.barrahCategories) && catRes.data.barrahCategories.length > 0) {
         setBarrahCategories(catRes.data.barrahCategories);
+      }
+      if (
+        typeof catRes.data.catalogVersion === 'number' &&
+        catRes.data.catalogVersion !== lastCatalogVersionRef.current
+      ) {
+        shouldFetchJamrain = true;
       }
     } else if (catRes.isHtmlOrStatic || catRes.networkError) {
       const localSnap = loadLocalStoreSnapshot();
@@ -215,7 +219,18 @@ export default function App() {
       if (localSnap.barrahCategories.length > 0) setBarrahCategories(localSnap.barrahCategories);
     }
 
+    if (!shouldFetchJamrain) return;
+
+    const jamRes = await apiFetchJson<{
+      sections?: Section[];
+      topics?: Topic[];
+      questions?: Question[];
+    }>('/api/jamrain/data');
+
     if (jamRes.ok && jamRes.data) {
+      if (typeof catRes.data?.catalogVersion === 'number') {
+        lastCatalogVersionRef.current = catRes.data.catalogVersion;
+      }
       if (Array.isArray(jamRes.data.sections) && jamRes.data.sections.length > 0) {
         setSections(jamRes.data.sections);
       }
