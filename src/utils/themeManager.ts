@@ -26,13 +26,13 @@ export interface ThemePreset {
 export const THEME_PRESETS: ThemePreset[] = [
   {
     id: 'jamr_classic',
-    name: 'جَمْر الأصلي 🔥',
+    name: 'جَمْر الأصلي',
     subtitle: 'الهوية الكلاسيكية الدافئة',
     theme: { ...DEFAULT_THEME },
   },
   {
     id: 'obsidian_gold',
-    name: 'سبج وذهب ملكي 👑',
+    name: 'سبج وذهب ملكي',
     subtitle: 'داكن فاخر بحواف ذهبية',
     theme: {
       bg: '#0B0B10',
@@ -45,7 +45,7 @@ export const THEME_PRESETS: ThemePreset[] = [
   },
   {
     id: 'neon_cyber',
-    name: 'سايبر نيون ⚡',
+    name: 'سايبر نيون',
     subtitle: 'إضاءة نيون أرجوانية وسماوية',
     theme: {
       bg: '#090D1A',
@@ -58,7 +58,7 @@ export const THEME_PRESETS: ThemePreset[] = [
   },
   {
     id: 'emerald_palace',
-    name: 'قصر الزمرد 💎',
+    name: 'قصر الزمرد',
     subtitle: 'أخضر ملكي عميق ولمعان فيروزي',
     theme: {
       bg: '#071B16',
@@ -71,7 +71,7 @@ export const THEME_PRESETS: ThemePreset[] = [
   },
   {
     id: 'desert_saffron',
-    name: 'زعفران الصحراء 🏜️',
+    name: 'زعفران الصحراء',
     subtitle: 'رملي دافئ بنحاسي فخم',
     theme: {
       bg: '#F7EDE2',
@@ -84,7 +84,7 @@ export const THEME_PRESETS: ThemePreset[] = [
   },
   {
     id: 'midnight_ocean',
-    name: 'أعماق المحيط 🌊',
+    name: 'أعماق المحيط',
     subtitle: 'أزرق ليلي وتوهج سماوي',
     theme: {
       bg: '#081426',
@@ -97,7 +97,7 @@ export const THEME_PRESETS: ThemePreset[] = [
   },
   {
     id: 'crimson_velvet',
-    name: 'مخمل قرمزي 🌹',
+    name: 'مخمل قرمزي',
     subtitle: 'أحمر داكن بطابع سينمائي',
     theme: {
       bg: '#1A0B10',
@@ -110,7 +110,7 @@ export const THEME_PRESETS: ThemePreset[] = [
   },
   {
     id: 'pastel_cotton',
-    name: 'غزل البنات 🎀',
+    name: 'غزل البنات',
     subtitle: 'وردي ولافندر ناعم ومشرق',
     theme: {
       bg: '#FDF2F8',
@@ -123,7 +123,7 @@ export const THEME_PRESETS: ThemePreset[] = [
   },
   {
     id: 'forest_moss',
-    name: 'أوراق الخريف 🍂',
+    name: 'أوراق الخريف',
     subtitle: 'زيتوني هادئ وعنبري',
     theme: {
       bg: '#F3F6EC',
@@ -136,7 +136,7 @@ export const THEME_PRESETS: ThemePreset[] = [
   },
   {
     id: 'lavender_dream',
-    name: 'حلم الخزامى 🪻',
+    name: 'حلم الخزامى',
     subtitle: 'بنفسجي حالم مع نيلي ناعم',
     theme: {
       bg: '#F5F3FF',
@@ -149,7 +149,7 @@ export const THEME_PRESETS: ThemePreset[] = [
   },
   {
     id: 'aurora_nordic',
-    name: 'الشفق القطبي 🌌',
+    name: 'الشفق القطبي',
     subtitle: 'أزرق سماوي وزمردي متوهج',
     theme: {
       bg: '#0B132B',
@@ -171,8 +171,18 @@ export const EDU_GREEN_THEME: JamrThemeConfig = {
   packId: 'edu_green',
 };
 
+export const GALAXY_SPACE_THEME: JamrThemeConfig = {
+  bg: '#050312',
+  surface: '#110C2A',
+  primary: '#8B5CF6',
+  accent: '#22D3EE',
+  text: '#F5F3FF',
+  packId: 'galaxy_space',
+};
+
 const STORAGE_KEY = 'jamr_custom_theme_v1';
 const EDU_MODE_STORAGE_KEY = 'jamr_edu_mode_v1';
+const GALAXY_MODE_STORAGE_KEY = 'jamr_galaxy_mode_v1';
 const LIVE_MODE_STORAGE_KEY = 'jamr_live_unlocked_v1';
 
 export function loadLiveModeUnlocked(): boolean {
@@ -215,6 +225,26 @@ export function saveEduMode(enabled: boolean): void {
   }
 }
 
+export function loadGalaxyMode(): boolean {
+  try {
+    return window.localStorage.getItem(GALAXY_MODE_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function saveGalaxyMode(enabled: boolean): void {
+  try {
+    if (enabled) {
+      window.localStorage.setItem(GALAXY_MODE_STORAGE_KEY, 'true');
+    } else {
+      window.localStorage.removeItem(GALAXY_MODE_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function isDefaultTheme(theme: JamrThemeConfig): boolean {
   return (
     theme.bg.toLowerCase() === DEFAULT_THEME.bg.toLowerCase() &&
@@ -243,15 +273,28 @@ export function loadThemeConfig(): JamrThemeConfig {
   }
 }
 
-export function applyThemeConfig(theme: JamrThemeConfig, isEduMode = false): void {
+export function applyThemeConfig(
+  theme: JamrThemeConfig,
+  isEduMode = false,
+  isGalaxyMode = loadGalaxyMode()
+): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  const effective = isEduMode ? EDU_GREEN_THEME : theme;
+  const effective = isGalaxyMode ? GALAXY_SPACE_THEME : isEduMode ? EDU_GREEN_THEME : theme;
   root.style.setProperty('--jamr-bg', effective.bg);
   root.style.setProperty('--jamr-surface', effective.surface);
   root.style.setProperty('--jamr-primary', effective.primary);
   root.style.setProperty('--jamr-accent', effective.accent);
   root.style.setProperty('--jamr-text', effective.text);
+
+  if (isGalaxyMode) {
+    root.setAttribute('data-jamr-galaxy', 'true');
+    root.setAttribute('data-jamr-themed', 'true');
+    root.removeAttribute('data-jamr-edu');
+    return;
+  }
+
+  root.removeAttribute('data-jamr-galaxy');
 
   if (isEduMode) {
     root.setAttribute('data-jamr-edu', 'true');
@@ -268,7 +311,7 @@ export function applyThemeConfig(theme: JamrThemeConfig, isEduMode = false): voi
 }
 
 export function saveThemeConfig(theme: JamrThemeConfig): void {
-  applyThemeConfig(theme, loadEduMode());
+  applyThemeConfig(theme, loadEduMode(), loadGalaxyMode());
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(theme));
   } catch {
@@ -278,7 +321,7 @@ export function saveThemeConfig(theme: JamrThemeConfig): void {
 
 export function resetThemeConfig(): JamrThemeConfig {
   const fresh = { ...DEFAULT_THEME };
-  applyThemeConfig(fresh, loadEduMode());
+  applyThemeConfig(fresh, loadEduMode(), loadGalaxyMode());
   try {
     window.localStorage.removeItem(STORAGE_KEY);
   } catch {

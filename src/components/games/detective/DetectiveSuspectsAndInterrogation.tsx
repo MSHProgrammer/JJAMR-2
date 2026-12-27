@@ -225,7 +225,7 @@ export const DetectiveSuspectsAndInterrogation: React.FC<
                   }}
                   className="flex-1 bg-[#1E1714] hover:bg-[#2A201B] text-[#E5C16C] border border-[#C89B3C]/35 py-2.5 rounded-xl text-xs font-bold"
                 >
-                  📌 تثبيت على اللوحة
+                  تثبيت على اللوحة
                 </button>
                 <button
                   type="button"
@@ -337,7 +337,7 @@ export const DetectiveSuspectsAndInterrogation: React.FC<
                 onClick={() => onPinSuspectToBoard(activeSuspect)}
                 className="bg-[#1E1714] hover:bg-[#2A201B] text-[#E5C16C] border border-[#C89B3C]/30 px-3 py-1.5 rounded-lg text-[11px] font-bold"
               >
-                📌 تثبيت المشتبه به
+                تثبيت المشتبه به
               </button>
             </div>
 

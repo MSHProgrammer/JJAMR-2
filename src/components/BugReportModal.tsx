@@ -116,7 +116,7 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
             <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
               <CheckCircle2 className="w-9 h-9" />
             </div>
-            <h3 className="text-xl font-black text-[#23140E]">تم استلام بلاغك بنجاح! ✅</h3>
+            <h3 className="text-xl font-black text-[#23140E]">تم استلام بلاغك بنجاح!</h3>
             <p className="text-sm text-[#5A3E32] font-readex">
               {savedLocallyOnly
                 ? 'تم حفظ بلاغك محلياً. لإرساله مباشرة إلى فريق المنصة افتح الصفحة في تبويب مستقل وأعد الإرسال.'

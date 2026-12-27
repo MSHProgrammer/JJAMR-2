@@ -226,7 +226,7 @@ export const TvCastModal: React.FC<TvCastModalProps> = ({
       setCastMsg({
         ok: true,
         text: active
-          ? `تم تشغيل البث المباشر على الشاشة (${cleanTv}) لغرفة ${cleanRoom}! 📺🔥`
+          ? `تم تشغيل البث المباشر على الشاشة (${cleanTv}) لغرفة ${cleanRoom}!`
           : 'تم إيقاف البث على الشاشة.',
       });
     } else {
@@ -251,7 +251,7 @@ export const TvCastModal: React.FC<TvCastModalProps> = ({
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <h2 className="text-lg font-black text-amber-300">وضع العرض على شاشة التلفاز 📺</h2>
+                <h2 className="text-lg font-black text-amber-300">وضع العرض على شاشة التلفاز</h2>
               </div>
               <p className="text-[11px] text-amber-200/75">
                 اعرض ألعاب المجلس ونتائج الغرفة مباشرة بدقة فائقة على التلفاز الذكي
@@ -311,7 +311,7 @@ export const TvCastModal: React.FC<TvCastModalProps> = ({
                         <span>بث مباشر على الشاشة · {tvSession.tvCode}</span>
                       </div>
                       <h3 className="text-2xl sm:text-3xl font-black text-amber-300 mt-1">
-                        غرفة: {liveRoom.code} — {liveRoom.status === 'playing' ? 'مباراة مشتعلة 🔥' : 'بانتظار انطلاق الجولة'}
+                        غرفة: {liveRoom.code} — {liveRoom.status === 'playing' ? 'مباراة مشتعلة' : 'بانتظار انطلاق الجولة'}
                       </h3>
                     </div>
                     <div className="px-4 py-2 rounded-2xl bg-amber-400/15 border border-amber-400/40 text-xs font-black text-amber-200">
@@ -522,7 +522,7 @@ export const TvCastModal: React.FC<TvCastModalProps> = ({
                   className="py-3.5 rounded-xl bg-gradient-to-l from-amber-400 via-yellow-500 to-orange-500 text-[#140D05] font-black text-sm flex items-center justify-center gap-2 shadow-lg cursor-pointer disabled:opacity-45"
                 >
                   <Play className="w-4 h-4 fill-current" />
-                  <span>بث على الشاشة الآن 📺</span>
+                  <span>بث على الشاشة الآن</span>
                 </button>
                 <button
                   type="button"

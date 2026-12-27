@@ -587,7 +587,7 @@ async function analyzeIsmAnswersOnServer(
         reasonsByPlayer[p.id][field] = {
           valid: true,
           source: check.source === 'saudi' ? 'saudi' : 'fusha',
-          reason: check.source === 'saudi' ? 'مقبولة — فهرس اللهجة السعودية 🇸🇦' : 'مقبولة — الفهرس العربي 📖',
+          reason: check.source === 'saudi' ? 'مقبولة — فهرس اللهجة السعودية' : 'مقبولة — الفهرس العربي',
         };
       } else {
         const key = `${field}::${normalizeArabic(word)}`;
@@ -1010,13 +1010,15 @@ function redeemCheatOnServer(body: Record<string, unknown>): { status: number; j
     return { status: 400, json: { ok: false, error: 'أدخل الكود السري أولاً.' } };
   }
 
-  if (rawCode.toLowerCase() === 'pls1') {
+  const normalizedCode = rawCode.replace(/\s+/g, '').toLowerCase();
+
+  if (normalizedCode === 'pls1' || normalizedCode === 'pls') {
     return {
       status: 200,
       json: {
         ok: true,
         kind: 'plus_unlock',
-        message: 'تم تفعيل جميع الميزات الإضافية بنجاح! ✨',
+        message: 'تم تفعيل جميع الميزات الإضافية بنجاح!',
       },
     };
   }
@@ -1027,7 +1029,7 @@ function redeemCheatOnServer(body: Record<string, unknown>): { status: number; j
       json: {
         ok: true,
         kind: 'edu_mode',
-        message: 'تم تفعيل الوضع التعليمي وتغيير مظهر المنصة إلى الأخضر! 🌿',
+        message: 'تم تفعيل الوضع التعليمي وتغيير مظهر المنصة إلى الأخضر!',
       },
     };
   }
@@ -1038,7 +1040,32 @@ function redeemCheatOnServer(body: Record<string, unknown>): { status: number; j
       json: {
         ok: true,
         kind: 'live_mode',
-        message: 'تم فتح نظام جَمْر لايف للبث المباشر! 🔴',
+        message: 'تم فتح نظام جَمْر لايف للبث المباشر!',
+      },
+    };
+  }
+
+  if (rawCode.toLowerCase() === 'galaxy') {
+    return {
+      status: 200,
+      json: {
+        ok: true,
+        kind: 'galaxy_mode',
+        message: 'تم تفعيل وضع المجرة الفضائي!',
+      },
+    };
+  }
+
+  if (rawCode.toLowerCase() === 'admin2') {
+    const token = crypto.randomBytes(32).toString('hex');
+    adminTokens.set(token, Date.now() + 12 * 60 * 60 * 1000);
+    return {
+      status: 200,
+      json: {
+        ok: true,
+        kind: 'admin_unlock',
+        token,
+        message: 'تم تفعيل صلاحيات ومزايا الأدمن بنجاح!',
       },
     };
   }
@@ -1060,7 +1087,7 @@ function redeemCheatOnServer(body: Record<string, unknown>): { status: number; j
     title: match.effectTitle,
     category: 'ميزة سرية',
     description: match.description || 'تم تفعيل الكود السري!',
-    badge: '✨',
+    badge: '',
   };
 
   return {
@@ -1408,7 +1435,7 @@ function checkoutPlusOnServer(
     priceSar: 2,
     activatedVia: 'checkout',
     glow: prevGlow,
-    profileTitle: account.plus?.profileTitle || 'عضو جَمْر بلس الملكي 👑',
+    profileTitle: account.plus?.profileTitle || 'عضو جَمْر بلس الملكي',
     avatarFrame: account.plus?.avatarFrame || 'gold_crown',
     reactionStyle: account.plus?.reactionStyle || 'confetti',
     soundPack: account.plus?.soundPack || 'royal_brass',
@@ -1434,7 +1461,7 @@ function checkoutPlusOnServer(
       ok: true,
       plus,
       account: toSafeAccount(account),
-      message: 'تم تفعيل اشتراك جَمْر بلس بنجاح لمدة سنة كاملة (ريالان سعوديان)! 👑🔥',
+      message: 'تم تفعيل اشتراك جَمْر بلس بنجاح لمدة سنة كاملة (ريالان سعوديان)!',
     },
   };
 }
@@ -1450,7 +1477,7 @@ function freeUnlockPlusOnServer(account: AccountRecord | null): { status: number
     priceSar: 0,
     activatedVia: 'hidden_pass',
     glow: account?.plus?.glow || defaultGlowConfig(),
-    profileTitle: account?.plus?.profileTitle || 'عضو جَمْر بلس الملكي 👑',
+    profileTitle: account?.plus?.profileTitle || 'عضو جَمْر بلس الملكي',
     avatarFrame: account?.plus?.avatarFrame || 'gold_crown',
     reactionStyle: account?.plus?.reactionStyle || 'confetti',
     soundPack: account?.plus?.soundPack || 'royal_brass',
@@ -2273,7 +2300,7 @@ function requestFriendOnServer(body: Record<string, unknown>): { status: number;
     pushUserNotification(targetUsername, {
       id: `notif_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       type: 'friend_request',
-      title: 'تمت الصداقة بينكم تلقائياً 🎉',
+      title: 'تمت الصداقة بينكم تلقائياً',
       body: `أصبح ${me.displayName} (@${me.username}) صديقك الآن في منصة جَمْر!`,
       fromUsername: me.username,
       fromDisplayName: me.displayName,
@@ -2288,7 +2315,7 @@ function requestFriendOnServer(body: Record<string, unknown>): { status: number;
       json: {
         ok: true,
         acceptedDirectly: true,
-        message: `تم قبول الصداقة مع @${targetUsername} وإضافته فوراً! 🎉`,
+        message: `تم قبول الصداقة مع @${targetUsername} وإضافته فوراً!`,
       },
     };
   }
@@ -2303,7 +2330,7 @@ function requestFriendOnServer(body: Record<string, unknown>): { status: number;
   pushUserNotification(targetUsername, {
     id: `notif_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     type: 'friend_request',
-    title: 'طلب صداقة جديد 🤝',
+    title: 'طلب صداقة جديد',
     body: `أرسل لك ${me.displayName} (@${me.username}) طلب صداقة في منصة جَمْر`,
     fromUsername: me.username,
     fromDisplayName: me.displayName,
@@ -2314,7 +2341,7 @@ function requestFriendOnServer(body: Record<string, unknown>): { status: number;
   });
 
   persistStore(dataStore);
-  return { status: 200, json: { ok: true, message: `تم إرسال طلب الصداقة إلى @${targetUsername} ✅` } };
+  return { status: 200, json: { ok: true, message: `تم إرسال طلب الصداقة إلى @${targetUsername}` } };
 }
 
 function respondFriendOnServer(body: Record<string, unknown>): { status: number; json: Record<string, unknown> } {
@@ -2353,7 +2380,7 @@ function respondFriendOnServer(body: Record<string, unknown>): { status: number;
     pushUserNotification(fromUsername, {
       id: `notif_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       type: 'friend_request',
-      title: 'تم قبول طلب الصداقة 🎉',
+      title: 'تم قبول طلب الصداقة',
       body: `قبل ${me.displayName} (@${me.username}) طلب صداقتك! يمكنكم الآن اللعب ودعوة بعضكم مباشرة.`,
       fromUsername: me.username,
       fromDisplayName: me.displayName,
@@ -2388,7 +2415,7 @@ function inviteFriendRoomOnServer(body: Record<string, unknown>): { status: numb
   pushUserNotification(targetUsername, {
     id: `notif_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     type: 'room_invite',
-    title: `دعوة للعب ${gameTitle} 🔥`,
+    title: `دعوة للعب ${gameTitle}`,
     body: `يدعوك ${me.displayName} (@${me.username}) للانضمام إلى غرفته (${room.code}) الآن!`,
     fromUsername: me.username,
     fromDisplayName: me.displayName,
@@ -2528,7 +2555,7 @@ app.post('/api/admin/games', requireAdmin, (req, res) => {
     maxPlayers: Number(body.maxPlayers) || 12,
     duration: sanitizeText(String(body.duration || '15 دقيقة'), 40),
     difficulty: sanitizeText(String(body.difficulty || 'متوسطة'), 30),
-    tags: Array.isArray(body.tags) ? body.tags.map((t) => sanitizeText(String(t), 40)) : ['جديد ✨'],
+    tags: Array.isArray(body.tags) ? body.tags.map((t) => sanitizeText(String(t), 40)) : ['جديد'],
     supportsOffline: body.supportsOffline !== false,
     supportsOnline: Boolean(body.supportsOnline),
     isActive: body.isActive !== false,
@@ -2601,7 +2628,7 @@ app.post('/api/admin/sections', requireAdmin, (req, res) => {
   const section: Section = {
     id: sanitizeText(String(req.body?.id || `sec_${Date.now().toString(36)}`), 50),
     name,
-    icon: sanitizeText(String(req.body?.icon || '📂'), 16),
+    icon: sanitizeText(String(req.body?.icon || ''), 16),
     description: sanitizeText(String(req.body?.description || ''), 200),
   };
   dataStore.sections.push(section);
@@ -2640,7 +2667,7 @@ app.post('/api/admin/topics', requireAdmin, (req, res) => {
     name,
     category: sanitizeText(String(req.body?.category || 'ثقافة وعامة'), 80),
     sectionId: sanitizeText(String(req.body?.sectionId || 'sec_culture'), 60),
-    icon: sanitizeText(String(req.body?.icon || '✨'), 16),
+    icon: sanitizeText(String(req.body?.icon || ''), 16),
     description: sanitizeText(String(req.body?.description || ''), 250),
     customImage: typeof req.body?.customImage === 'string' ? req.body.customImage : undefined,
   };
@@ -2749,7 +2776,7 @@ app.post('/api/admin/barrah/categories', requireAdmin, (req, res) => {
   const cat: BarrahCategory = {
     id: sanitizeText(String(req.body?.id || `cat_${Date.now().toString(36)}`), 60),
     name,
-    icon: sanitizeText(String(req.body?.icon || '🕵️'), 16),
+    icon: sanitizeText(String(req.body?.icon || ''), 16),
     description: sanitizeText(String(req.body?.description || ''), 200),
     words,
   };
@@ -2938,7 +2965,7 @@ function buildFallbackGameFromPrompt(prompt: string): GameConfig {
     maxPlayers: 16,
     duration: '15 دقيقة',
     difficulty: 'متوسطة',
-    tags: ['جديد ✨', 'أوفلاين'],
+    tags: ['جديد', 'أوفلاين'],
     supportsOffline: true,
     supportsOnline: false,
     isActive: true,
@@ -3019,7 +3046,7 @@ app.post('/api/admin/ai/games', requireAdmin, async (req, res) => {
       maxPlayers: Math.min(30, Math.max(3, Number(parsed.maxPlayers) || 12)),
       duration: sanitizeText(String(parsed.duration || '15-20 دقيقة'), 40),
       difficulty: sanitizeText(String(parsed.difficulty || 'متوسطة'), 30),
-      tags: ['جديد ✨', 'ذكاء اصطناعي'],
+      tags: ['جديد', 'ذكاء اصطناعي'],
       supportsOffline: true,
       supportsOnline: false,
       isActive: true,
@@ -3066,7 +3093,7 @@ function pushRoomChatNotifications(room: RoomState, sender: Player, text: string
     pushUserNotification(rec.username, {
       id: `notif_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
       type: 'room_chat',
-      title: `رسالة جديدة في ${gameTitle} 💬`,
+      title: `رسالة جديدة في ${gameTitle}`,
       body: `${sender.name}: ${text}`,
       fromDisplayName: sender.name,
       fromAvatar: sender.avatar,
@@ -4127,7 +4154,7 @@ function closeDetectiveRoomOnServer(room: RoomState): RoomState {
       revealedSolution,
       resultsByPlayer,
     },
-    messages: appendSystemChat(room, 'تم إغلاق القضية وكشف الحقيقة لجميع المحققين! 🔍'),
+    messages: appendSystemChat(room, 'تم إغلاق القضية وكشف الحقيقة لجميع المحققين!'),
   };
 }
 

@@ -27,13 +27,13 @@ const CharacterReactionContext = createContext<CharacterReactionContextValue>({
 });
 
 const DEFAULT_BUBBLES: Partial<Record<CharacterMood, string>> = {
-  win: 'كفوو! 🎉',
-  lose: 'معوّضة! 😅',
-  picking_game: 'يلا نلعب! 🎮',
+  win: 'كفوو!',
+  lose: 'معوّضة!',
+  picking_game: 'يلا نلعب!',
   typing: 'يكتب...',
-  chat_sent: 'تم الإرسال! 💬',
-  excited: 'حماااس! 🔥',
-  shocked: 'يا ساتر! 😮',
+  chat_sent: 'تم الإرسال!',
+  excited: 'حماااس!',
+  shocked: 'يا ساتر!',
 };
 
 export const CharacterReactionProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -85,14 +85,14 @@ export const CharacterReactionProvider: React.FC<{ children: React.ReactNode }> 
           timerRef.current = null;
         }
         setMood('typing');
-        setBubbleText('يكتب... ✍️');
+        setBubbleText('يكتب...');
         typingTimerRef.current = window.setTimeout(() => {
           setMood((prev) => (prev === 'typing' ? 'idle' : prev));
-          setBubbleText((prev) => (prev === 'يكتب... ✍️' ? null : prev));
+          setBubbleText((prev) => (prev === 'يكتب...' ? null : prev));
         }, 1900);
       } else {
         setMood((prev) => (prev === 'typing' ? 'idle' : prev));
-        setBubbleText((prev) => (prev === 'يكتب... ✍️' ? null : prev));
+        setBubbleText((prev) => (prev === 'يكتب...' ? null : prev));
       }
     },
     []

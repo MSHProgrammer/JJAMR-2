@@ -442,7 +442,7 @@ export function appendSystemChat(room: RoomState, text: string): ChatMessage[] {
     id: `sys_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     senderId: 'system',
     senderName: 'جَمْر',
-    senderAvatar: '🔥',
+    senderAvatar: '',
     text,
     timestamp: Date.now(),
     isSystem: true,

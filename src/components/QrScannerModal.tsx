@@ -194,7 +194,7 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
         <div className="flex items-center justify-between px-6 py-4 border-b border-amber-200 bg-[#FFF8EE]">
           <div className="flex items-center gap-2">
             <ScanLine className="w-5 h-5 text-teal-600" />
-            <h2 className="text-lg font-black text-[#23140E]">مسح كود QR للدخول السريع 📷</h2>
+            <h2 className="text-lg font-black text-[#23140E]">مسح كود QR للدخول السريع</h2>
           </div>
           <button
             type="button"
@@ -250,7 +250,7 @@ export const QrScannerModal: React.FC<QrScannerModalProps> = ({
               className="w-full py-3 rounded-xl bg-[#FFF8EE] hover:bg-amber-100 border border-amber-300 text-[#23140E] font-black text-xs flex items-center justify-center gap-2 cursor-pointer"
             >
               <ImagePlus className="w-4 h-4 text-orange-500" />
-              <span>أو اختر صورة كود QR من الاستوديو 🖼️</span>
+              <span>أو اختر صورة كود QR من الاستوديو</span>
             </button>
           </div>
         </div>

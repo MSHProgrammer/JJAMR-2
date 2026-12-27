@@ -231,7 +231,7 @@ export const DetectiveSceneView: React.FC<DetectiveSceneViewProps> = ({
                       }
                       className="text-xs font-bold bg-[#0D0C10] hover:bg-[#191720] text-[#E5C16C] border border-[#C89B3C]/35 px-3 py-1.5 rounded-lg"
                     >
-                      📌 تثبيت على اللوحة
+                      تثبيت على اللوحة
                     </button>
                   )}
                 </div>

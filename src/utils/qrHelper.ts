@@ -250,7 +250,7 @@ export async function generateDownloadableQrCardPng(params: {
   ctx.fillStyle = '#EA580C';
   ctx.font = '900 38px Alexandria, sans-serif';
   ctx.textAlign = 'center';
-  ctx.fillText('🔥 جَمْر | JAMR', 320, 102);
+  ctx.fillText('جَمْر | JAMR', 320, 102);
 
   if (params.gameTitle) {
     ctx.fillStyle = '#5A3E32';

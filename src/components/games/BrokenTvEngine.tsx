@@ -192,9 +192,9 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
     if (activePhase === 'podium') {
       SoundFX.playVictory();
       void confetti({ particleCount: 90, spread: 80, origin: { y: 0.6 } });
-      triggerReaction('win', 'نجوم الشاشة! 🏆', 3400);
+      triggerReaction('win', 'نجوم الشاشة!', 3400);
     } else if (activePhase === 'reveal') {
-      triggerReaction('excited', 'شوفوا الإبداع! 😂', 2400);
+      triggerReaction('excited', 'شوفوا الإبداع!', 2400);
     }
   }, [activePhase, triggerReaction]);
 
@@ -453,7 +453,7 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
         }
       }
     } else if (activePhase === 'guess') {
-      const val = guessInput.trim() || 'رسمة عجيبة ما تنشرح 😅';
+      const val = guessInput.trim() || 'رسمة عجيبة ما تنشرح';
       if (isOnline) {
         onSendAction?.({ type: 'broken_tv_submit', content: val });
         setGuessInput('');
@@ -716,7 +716,7 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
                 className="w-full flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl bg-[#FFB703] text-[#24141D] font-black text-xs border-2 border-[#24141D] shadow-[2px_3px_0px_#24141D] cursor-pointer"
               >
                 {copiedLink ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                <span>{copiedLink ? 'تم النسخ!' : 'نسخ رابط الدعوة 🔗'}</span>
+                <span>{copiedLink ? 'تم النسخ!' : 'نسخ رابط الدعوة'}</span>
               </button>
 
               {/* Time Pace Selector */}
@@ -749,7 +749,7 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
               </div>
 
               <div className="rounded-xl bg-[#0D9488]/10 border-2 border-[#0D9488] p-3 text-xs font-bold text-[#24141D]">
-                💡 نصيحة: كل ما زاد عدد اللاعبين زادت فوضى الإشارة والضحك! الحد الأدنى 3 لاعبين.
+                نصيحة: كل ما زاد عدد اللاعبين زادت فوضى الإشارة والضحك! الحد الأدنى 3 لاعبين.
               </div>
             </div>
 
@@ -851,7 +851,7 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
                 >
                   {activePlayers.length < 3
                     ? `أضف ${3 - activePlayers.length} لاعبين للبدء`
-                    : 'ابدأ البث الآن 📺'}
+                    : 'ابدأ البث الآن'}
                 </button>
               ) : (
                 <div className="text-center py-3 rounded-xl bg-[#FFF8EE] border-2 border-[#24141D] font-black text-sm">
@@ -872,7 +872,7 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
             >
               <RetroTvLogo size={110} />
             </motion.div>
-            <h2 className="text-3xl font-black text-[#FF6B00]">حياكم الله في تلفزيون خربان! 📺</h2>
+            <h2 className="text-3xl font-black text-[#FF6B00]">حياكم الله في تلفزيون خربان!</h2>
             <p className="text-base font-bold text-[#24141D]/80">
               استعدوا لكتابة أغرب الجمل وتحويلها إلى رسومات أسطورية...
             </p>
@@ -906,7 +906,7 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
               }}
               className="px-10 py-4 rounded-2xl bg-[#0D9488] text-white font-black text-lg border-[3px] border-[#24141D] shadow-[4px_5px_0px_#24141D] cursor-pointer"
             >
-              أنا {offlinePlayers[offlinePlayerTurn]?.name} — جاهز! 👀
+              أنا {offlinePlayers[offlinePlayerTurn]?.name} — جاهز!
             </button>
           </div>
         )}
@@ -930,7 +930,7 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
 
             {onlineAlreadySubmitted ? (
               <div className="py-12 text-center space-y-3">
-                <div className="text-4xl">✅</div>
+                <div className="text-4xl"></div>
                 <h3 className="text-xl font-black">تم استلام جملتك!</h3>
                 <p className="text-sm font-bold text-[#24141D]/70">
                   بانتظار بقية اللاعبين ({bt?.submittedPlayerIds.length}/{activePlayers.length})...
@@ -960,7 +960,7 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
                     className="flex items-center gap-2 px-4 py-3 rounded-xl bg-[#FFB703] text-[#24141D] font-black text-sm border-2 border-[#24141D] shadow-[3px_3px_0px_#24141D] cursor-pointer"
                   >
                     <Dice5 className="w-5 h-5" />
-                    <span>جملة عشوائية 🎲</span>
+                    <span>جملة عشوائية</span>
                   </button>
 
                   <span className="text-xs font-black text-[#24141D]/60 tabular-nums">
@@ -982,7 +982,7 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
                     }}
                     className="px-8 py-3 rounded-xl bg-[#0D9488] disabled:opacity-45 text-white font-black text-base border-[3px] border-[#24141D] shadow-[3px_4px_0px_#24141D] cursor-pointer"
                   >
-                    إرسال الجملة 🚀
+                    إرسال الجملة
                   </button>
                 </div>
               </>
@@ -1001,13 +1001,13 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
                 </span>
               </div>
               <div className="text-sm font-black text-[#E62E1B] tabular-nums bg-[#FFF8EE] border-2 border-[#24141D] px-3 py-1.5 rounded-xl">
-                ⏱️ {timeLeft}ث
+                {timeLeft}ث
               </div>
             </div>
 
             {onlineAlreadySubmitted ? (
               <div className="py-16 text-center space-y-3">
-                <div className="text-4xl">🎨</div>
+                <div className="text-4xl"></div>
                 <h3 className="text-xl font-black">تم إرسال تحفتك الفنية!</h3>
                 <p className="text-sm font-bold text-[#24141D]/70">
                   بانتظار بقية الرسامين ({bt?.submittedPlayerIds.length}/{activePlayers.length})...
@@ -1118,7 +1118,7 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
                     }}
                     className="w-full py-3.5 rounded-xl bg-[#0D9488] text-white font-black text-base border-[3px] border-[#24141D] shadow-[3px_4px_0px_#24141D] cursor-pointer"
                   >
-                    تسليم الرسمة ✅
+                    تسليم الرسمة
                   </button>
                 </div>
               </div>
@@ -1130,15 +1130,15 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
         {activePhase === 'guess' && (isOnline || offlinePassReady) && (
           <div className="bg-white border-[3px] border-[#24141D] rounded-3xl p-6 shadow-[6px_7px_0px_#24141D] space-y-5">
             <div className="flex items-center justify-between">
-              <h3 className="text-xl font-black">وش تتوقع هالرسمة تعني؟ 🤔</h3>
+              <h3 className="text-xl font-black">وش تتوقع هالرسمة تعني؟</h3>
               <span className="text-sm font-black text-[#E62E1B] tabular-nums bg-[#FFF8EE] border-2 border-[#24141D] px-3 py-1.5 rounded-xl">
-                ⏱️ {timeLeft}ث
+                {timeLeft}ث
               </span>
             </div>
 
             {onlineAlreadySubmitted ? (
               <div className="py-12 text-center space-y-3">
-                <div className="text-4xl">🕵️</div>
+                <div className="text-4xl"></div>
                 <h3 className="text-xl font-black">تم تسجيل تخمينك!</h3>
                 <p className="text-sm font-bold text-[#24141D]/70">
                   بانتظار البقية ({bt?.submittedPlayerIds.length}/{activePlayers.length})...
@@ -1184,7 +1184,7 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
                     }}
                     className="px-7 py-3 rounded-xl bg-[#FF6B00] disabled:opacity-45 text-white font-black border-[3px] border-[#24141D] shadow-[3px_4px_0px_#24141D] cursor-pointer"
                   >
-                    اعتمد التخمين 🎯
+                    اعتمد التخمين
                   </button>
                 </div>
               </>
@@ -1204,12 +1204,12 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
               const hasMoreStepsInChain = Boolean(chain && stepIdx + 1 < chain.steps.length);
               const hasMoreChains = chainIdx + 1 < currentChains.length;
               const nextChainButtonText = hasMoreStepsInChain
-                ? 'اكشف الخطوة التالية ⬇️'
+                ? 'اكشف الخطوة التالية'
                 : hasMoreChains
                   ? chainIdx === 0
-                    ? 'السلسلة الثانية ⏭️'
-                    : `السلسلة التالية (${chainIdx + 2}) ⏭️`
-                  : 'إلى منصة الجوائز 🏆';
+                    ? 'السلسلة الثانية'
+                    : `السلسلة التالية (${chainIdx + 2})`
+                  : 'إلى منصة الجوائز';
 
               return (
                 <div
@@ -1222,7 +1222,7 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
                         السلسلة {chainIdx + 1} من {currentChains.length}
                       </span>
                       <h2 className="text-2xl font-black text-[#24141D]">
-                        📺 سلسلة: {chain?.ownerName}
+                        سلسلة: {chain?.ownerName}
                       </h2>
                     </div>
                     <span className="text-xs font-black text-[#FF6B00] tabular-nums">
@@ -1258,10 +1258,10 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
                           <div className="flex items-center justify-between text-xs font-black">
                             <span className="px-2.5 py-1 rounded-lg bg-[#FFB703] border border-[#24141D] text-[#24141D]">
                               {st.type === 'write'
-                                ? '✍️ الجملة الأصلية'
+                                ? 'الجملة الأصلية'
                                 : st.type === 'draw'
-                                  ? '🎨 الرسمة'
-                                  : '🤔 التخمين'}
+                                  ? 'الرسمة'
+                                  : 'التخمين'}
                             </span>
                             <span className="text-[#0D9488]">بواسطة: {st.authorName}</span>
                           </div>
@@ -1340,7 +1340,7 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
                     </div>
                   ) : (
                     <div className="text-center py-3 rounded-2xl bg-[#FFF8EE] border-2 border-[#24141D]/25 text-xs font-black text-[#24141D]/75">
-                      يتحكم منشئ الغرفة بكشف الخطوات والسلاسل التالية 👑
+                      يتحكم منشئ الغرفة بكشف الخطوات والسلاسل التالية
                     </div>
                   )}
                   <div ref={revealBottomRef} className="h-2" />
@@ -1357,7 +1357,7 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
               <Trophy className="w-4 h-4" />
               <span>تتويج نجوم تلفزيون خربان</span>
             </div>
-            <h2 className="text-3xl font-black text-[#24141D]">منصة التتويج والجوائز 🏆</h2>
+            <h2 className="text-3xl font-black text-[#24141D]">منصة التتويج والجوائز</h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               {computePodium().map((award) => (
@@ -1386,7 +1386,7 @@ export const BrokenTvEngine: React.FC<BrokenTvEngineProps> = ({
               }}
               className="px-10 py-4 rounded-2xl bg-gradient-to-l from-[#FF6B00] to-[#E62E1B] text-white font-black text-lg border-[3px] border-[#24141D] shadow-[4px_5px_0px_#24141D] cursor-pointer"
             >
-              لعبة جديدة 📺
+              لعبة جديدة
             </button>
           </div>
         )}

@@ -210,6 +210,138 @@ html[data-jamr-live="true"] footer .text-\[\#6B4E40\] {
   color: #e4e4e7 !important;
 }
 
+/* Cosmic Galaxy Space Theme Mode (activated by secret code Galaxy) */
+@keyframes galaxyTwinkle {
+  0%, 100% { opacity: 0.45; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.18); }
+}
+
+@keyframes galaxyDrift {
+  0% { background-position: 0% 0%, 100% 0%, 50% 100%, 0 0, 40px 60px; }
+  100% { background-position: 0% 0%, 100% 0%, 50% 100%, 240px 180px, -180px 220px; }
+}
+
+html[data-jamr-galaxy="true"] body {
+  background-color: #050312 !important;
+  background-image:
+    radial-gradient(ellipse at 18% 12%, rgba(139, 92, 246, 0.34), transparent 44%),
+    radial-gradient(ellipse at 85% 20%, rgba(34, 211, 238, 0.22), transparent 42%),
+    radial-gradient(ellipse at 50% 88%, rgba(217, 70, 239, 0.24), transparent 46%),
+    radial-gradient(1.5px 1.5px at 20px 30px, #ffffff, transparent),
+    radial-gradient(1.5px 1.5px at 110px 70px, rgba(196, 181, 253, 0.9), transparent) !important;
+  background-size: 100% 100%, 100% 100%, 100% 100%, 160px 160px, 210px 210px !important;
+  background-attachment: fixed !important;
+  color: #F5F3FF !important;
+  animation: galaxyDrift 60s linear infinite;
+}
+
+html[data-jamr-galaxy="true"] header,
+html[data-jamr-galaxy="true"] footer {
+  background-color: rgba(11, 7, 29, 0.88) !important;
+  border-color: rgba(139, 92, 246, 0.42) !important;
+  color: #F5F3FF !important;
+  backdrop-filter: blur(16px);
+}
+
+html[data-jamr-galaxy="true"] header .bg-\[\#FFF8EC\]\/80 {
+  background-color: rgba(17, 12, 42, 0.85) !important;
+  border-color: rgba(139, 92, 246, 0.3) !important;
+}
+
+html[data-jamr-galaxy="true"] .bg-white,
+html[data-jamr-galaxy="true"] .bg-white\/85,
+html[data-jamr-galaxy="true"] .bg-white\/90,
+html[data-jamr-galaxy="true"] .bg-white\/95,
+html[data-jamr-galaxy="true"] .bg-\[\#FFF8EE\],
+html[data-jamr-galaxy="true"] .bg-\[\#FFFDF9\],
+html[data-jamr-galaxy="true"] .bg-\[\#FFFBF5\],
+html[data-jamr-galaxy="true"] .bg-\[\#FFF7ED\],
+html[data-jamr-galaxy="true"] .bg-\[\#FFF4E0\],
+html[data-jamr-galaxy="true"] .bg-\[\#FFF3DF\],
+html[data-jamr-galaxy="true"] .bg-amber-50,
+html[data-jamr-galaxy="true"] .bg-amber-100 {
+  background-color: rgba(17, 12, 42, 0.88) !important;
+  color: #F5F3FF !important;
+  border-color: rgba(139, 92, 246, 0.4) !important;
+  box-shadow: 0 0 24px -10px rgba(139, 92, 246, 0.45);
+}
+
+html[data-jamr-galaxy="true"] .from-\[\#FFF1D6\],
+html[data-jamr-galaxy="true"] .from-amber-100,
+html[data-jamr-galaxy="true"] .from-amber-50 {
+  --tw-gradient-from: rgba(30, 16, 68, 0.94) !important;
+}
+
+html[data-jamr-galaxy="true"] .via-\[\#FFF9EE\] {
+  --tw-gradient-via: rgba(15, 11, 38, 0.94) !important;
+}
+
+html[data-jamr-galaxy="true"] .to-\[\#FFE7D4\],
+html[data-jamr-galaxy="true"] .to-orange-100 {
+  --tw-gradient-to: rgba(13, 32, 62, 0.92) !important;
+}
+
+html[data-jamr-galaxy="true"] .from-orange-500,
+html[data-jamr-galaxy="true"] .from-orange-600,
+html[data-jamr-galaxy="true"] .from-\[\#FF6B00\],
+html[data-jamr-galaxy="true"] .from-amber-500,
+html[data-jamr-galaxy="true"] .bg-orange-500,
+html[data-jamr-galaxy="true"] .bg-\[\#FF6B00\] {
+  --tw-gradient-from: #7C3AED !important;
+  background-color: #7C3AED !important;
+}
+
+html[data-jamr-galaxy="true"] .via-red-500,
+html[data-jamr-galaxy="true"] .via-\[\#FF7B1C\] {
+  --tw-gradient-via: #D946EF !important;
+}
+
+html[data-jamr-galaxy="true"] .to-amber-500,
+html[data-jamr-galaxy="true"] .to-orange-500,
+html[data-jamr-galaxy="true"] .to-red-500,
+html[data-jamr-galaxy="true"] .to-\[\#E62E1B\],
+html[data-jamr-galaxy="true"] .to-\[\#FFB703\] {
+  --tw-gradient-to: #06B6D4 !important;
+}
+
+html[data-jamr-galaxy="true"] .text-\[\#23140E\],
+html[data-jamr-galaxy="true"] .text-\[\#24141D\],
+html[data-jamr-galaxy="true"] .text-\[\#4A3240\],
+html[data-jamr-galaxy="true"] .text-\[\#5A3E32\],
+html[data-jamr-galaxy="true"] .text-\[\#6B4E40\],
+html[data-jamr-galaxy="true"] .text-\[\#6B4F5E\],
+html[data-jamr-galaxy="true"] .text-\[\#7C5D4F\],
+html[data-jamr-galaxy="true"] .text-orange-950 {
+  color: #EDE9FE !important;
+}
+
+html[data-jamr-galaxy="true"] .text-orange-500,
+html[data-jamr-galaxy="true"] .text-orange-600,
+html[data-jamr-galaxy="true"] .text-orange-700,
+html[data-jamr-galaxy="true"] .text-\[\#D9480F\],
+html[data-jamr-galaxy="true"] .text-amber-700 {
+  color: #67E8F9 !important;
+}
+
+html[data-jamr-galaxy="true"] .border-amber-100,
+html[data-jamr-galaxy="true"] .border-amber-200,
+html[data-jamr-galaxy="true"] .border-amber-200\/80,
+html[data-jamr-galaxy="true"] .border-amber-200\/90,
+html[data-jamr-galaxy="true"] .border-amber-300,
+html[data-jamr-galaxy="true"] .border-orange-200,
+html[data-jamr-galaxy="true"] .border-orange-300,
+html[data-jamr-galaxy="true"] .border-\[\#FFB703\] {
+  border-color: rgba(139, 92, 246, 0.48) !important;
+}
+
+html[data-jamr-galaxy="true"] input,
+html[data-jamr-galaxy="true"] select,
+html[data-jamr-galaxy="true"] textarea {
+  background-color: rgba(25, 17, 58, 0.92) !important;
+  color: #F5F3FF !important;
+  border-color: rgba(34, 211, 238, 0.42) !important;
+}
+
 .font-readex {
   font-family: 'Readex Pro', 'Alexandria', sans-serif;
 }

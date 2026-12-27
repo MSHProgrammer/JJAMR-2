@@ -118,7 +118,7 @@ export const EduModeHub: React.FC = () => {
       subtitle: `${stageLabel} · ${termLabel}${selectedSubject ? ` · ${selectedSubject}` : ''}${
         lessonFilter ? ` · درس: ${lessonFilter}` : ''
       }`,
-      icon: '📚',
+      icon: '',
       questions: items.map((item) => ({
         id: item.id,
         question: item.question,
@@ -135,7 +135,7 @@ export const EduModeHub: React.FC = () => {
   const handleStartReligiousGame = (game: ReligiousGameDefinition) => {
     const filtered = game.questions.filter((q) => q.difficulty === religiousDifficulty);
     const chosenQuestions = filtered.length > 0 ? filtered : game.questions;
-    const levelLabel = religiousDifficulty === 'hard' ? 'المستوى الصعب 🔥' : 'المستوى المتوسط ⚖️';
+    const levelLabel = religiousDifficulty === 'hard' ? 'المستوى الصعب' : 'المستوى المتوسط';
 
     startSession({
       title: game.title,
@@ -195,7 +195,7 @@ export const EduModeHub: React.FC = () => {
           </div>
           <div className="flex items-center gap-2">
             <span className="px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-900 text-xs font-black tabular-nums">
-              🏆 {score} نقطة
+              {score} نقطة
             </span>
             <button
               type="button"
@@ -214,7 +214,7 @@ export const EduModeHub: React.FC = () => {
         {finished ? (
           <div className="max-w-lg mx-auto py-6 text-center space-y-5">
             <Trophy className="w-16 h-16 text-emerald-600 mx-auto" />
-            <h3 className="text-2xl font-black text-emerald-950">أحسنت! أتممت التحدي التعليمي 🎉</h3>
+            <h3 className="text-2xl font-black text-emerald-950">أحسنت! أتممت التحدي التعليمي</h3>
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4">
                 <div className="text-xs font-bold text-emerald-700">الإجابات الصحيحة</div>
@@ -315,7 +315,7 @@ export const EduModeHub: React.FC = () => {
                   onClick={handleNext}
                   className="w-full py-3.5 rounded-2xl bg-gradient-to-l from-emerald-600 to-green-600 text-white font-black text-base cursor-pointer shadow-sm"
                 >
-                  {qIdx + 1 < totalQ ? 'السؤال التالي ➔' : 'عرض النتيجة النهائية 🏆'}
+                  {qIdx + 1 < totalQ ? 'السؤال التالي ➔' : 'عرض النتيجة النهائية'}
                 </button>
               </div>
             )}
@@ -336,7 +336,7 @@ export const EduModeHub: React.FC = () => {
             </div>
             <div>
               <h2 className="text-xl sm:text-2xl font-black text-emerald-950">
-                الوضع التعليمي — ألعاب المناهج السعودية والدينية 🌿
+                الوضع التعليمي — ألعاب المناهج السعودية والدينية
               </h2>
               <p className="text-xs sm:text-sm text-emerald-800 font-readex">
                 تم إخفاء الألعاب الترفيهية وتفعيل الألعاب الدينية وألعاب الكتب المدرسية السعودية
@@ -357,7 +357,7 @@ export const EduModeHub: React.FC = () => {
                   : 'text-emerald-900 hover:bg-emerald-100/70'
               }`}
             >
-              📚 الكتب السعودية
+              الكتب السعودية
             </button>
             <button
               type="button"
@@ -371,7 +371,7 @@ export const EduModeHub: React.FC = () => {
                   : 'text-emerald-900 hover:bg-emerald-100/70'
               }`}
             >
-              🕌 ألعاب دينية متنوعة
+              ألعاب دينية متنوعة
             </button>
           </div>
         </div>
@@ -501,7 +501,7 @@ export const EduModeHub: React.FC = () => {
                         : 'bg-white border-emerald-200 text-emerald-950 hover:border-emerald-400'
                     }`}
                   >
-                    <span>✨</span>
+                    <span></span>
                     <span>كل المواد (شامل)</span>
                   </button>
                   {availableSubjects.map((sub) => {
@@ -605,7 +605,7 @@ export const EduModeHub: React.FC = () => {
               <BookOpen className="w-5 h-5" />
               <span>
                 {canStartSaudi
-                  ? 'ابدأ تحدي المنهج السعودي الآن 🚀'
+                  ? 'ابدأ تحدي المنهج السعودي الآن'
                   : 'يرجى اختيار المرحلة والصف والترم أولاً'}
               </span>
             </button>
@@ -651,7 +651,7 @@ export const EduModeHub: React.FC = () => {
                   }`}
                 >
                   <Flame className="w-4 h-4" />
-                  <span>صعب 🔥</span>
+                  <span>صعب</span>
                 </button>
               </div>
             </div>

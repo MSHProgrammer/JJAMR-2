@@ -174,13 +174,13 @@ export const HuroofJamrEngine: React.FC<HuroofJamrEngineProps> = ({ onExit }) =>
         else setOrangeRounds((s) => s + 1);
         SoundFX.playVictory();
         void confetti({ particleCount: 90, spread: 80, origin: { y: 0.6 } });
-        triggerReaction('win', 'أبطال المسار! 🐝👑', 3200);
+        triggerReaction('win', 'أبطال المسار!', 3200);
       } else {
-        triggerReaction('excited', 'خلية جديدة! 🔥', 1500);
+        triggerReaction('excited', 'خلية جديدة!', 1500);
       }
     } else {
       SoundFX.playWrong();
-      triggerReaction('lose', 'طارت الخلية! 😅', 1800);
+      triggerReaction('lose', 'طارت الخلية!', 1800);
     }
   };
 
@@ -197,7 +197,7 @@ export const HuroofJamrEngine: React.FC<HuroofJamrEngineProps> = ({ onExit }) =>
         {/* Sunny Control Sidebar */}
         <div className="lg:col-span-4 rounded-3xl bg-white border-2 border-amber-200 p-5 space-y-5 shadow-[0_12px_30px_rgba(255,107,0,0.08)]">
           <div className="flex items-center justify-between">
-            <h1 className="text-2xl font-black text-[#24141D]">🐝 حروف مع جَمْر</h1>
+            <h1 className="text-2xl font-black text-[#24141D]">حروف مع جَمْر</h1>
             <button
               onClick={() => {
                 SoundFX.playClick();
@@ -226,7 +226,7 @@ export const HuroofJamrEngine: React.FC<HuroofJamrEngineProps> = ({ onExit }) =>
 
             <div className="rounded-2xl bg-[#FFF3DF] border border-[#FFB703] p-3.5 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-black text-[#D9480F]">المسار العمودي (أعلى ↕ أسفل)</span>
+                <span className="text-xs font-black text-[#D9480F]">المسار العمودي (أعلى أسفل)</span>
                 <span className="text-lg font-black text-[#24141D] tabular-nums">{orangeRounds} جولات</span>
               </div>
               <input
@@ -263,7 +263,7 @@ export const HuroofJamrEngine: React.FC<HuroofJamrEngineProps> = ({ onExit }) =>
             <div className="rounded-2xl bg-[#FFF3DF] border-2 border-[#FFB703] p-4 text-center space-y-3">
               <Trophy className="w-10 h-10 text-[#FFB703] mx-auto" />
               <div className="text-lg font-black text-[#24141D]">
-                فاز {roundWinner === 'green' ? greenName : orangeName} بالمسار المتصل! 🎉
+                فاز {roundWinner === 'green' ? greenName : orangeName} بالمسار المتصل!
               </div>
               <button
                 onClick={resetBoard}
@@ -347,7 +347,7 @@ export const HuroofJamrEngine: React.FC<HuroofJamrEngineProps> = ({ onExit }) =>
                 </div>
               </div>
               <span className={`text-xl font-black tabular-nums ${timer <= 5 ? 'text-[#E62E1B]' : 'text-[#D9480F]'}`}>
-                ⏱️ {timer}ث
+                {timer}ث
               </span>
             </div>
 

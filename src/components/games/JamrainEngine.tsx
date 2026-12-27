@@ -136,7 +136,7 @@ const JamrainIllustration: React.FC<{ topic: Topic }> = ({ topic }) => {
         />
       </svg>
       <span className="relative z-10 text-3xl sm:text-5xl drop-shadow-sm">
-        {topic.icon || '🔥'}
+        {topic.icon || ''}
       </span>
     </div>
   );
@@ -269,7 +269,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
     if (phase === 'board' && Object.keys(usedTiles).length >= 36) {
       SoundFX.playVictory();
       void confetti({ particleCount: 100, spread: 80, origin: { y: 0.6 } });
-      triggerReaction('win', 'أبطال جَمْرَيْن! 🏆', 3600);
+      triggerReaction('win', 'أبطال جَمْرَيْن!', 3600);
       setPhase('victory');
     }
   }, [usedTiles, phase, triggerReaction]);
@@ -416,7 +416,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
     const pts = activeTile.points;
     if (winner === 1) {
       SoundFX.playCorrect();
-      triggerReaction('win', `نقاط لـ ${team1Name}! 🎉`, 2400);
+      triggerReaction('win', `نقاط لـ ${team1Name}!`, 2400);
       if (pitActive) {
         setTeam1Score((s) => s + pts * 2);
         setTeam2Score((s) => Math.max(0, s - pts));
@@ -425,7 +425,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
       }
     } else if (winner === 2) {
       SoundFX.playCorrect();
-      triggerReaction('win', `نقاط لـ ${team2Name}! 🎉`, 2400);
+      triggerReaction('win', `نقاط لـ ${team2Name}!`, 2400);
       if (pitActive) {
         setTeam2Score((s) => s + pts * 2);
         setTeam1Score((s) => Math.max(0, s - pts));
@@ -434,7 +434,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
       }
     } else {
       SoundFX.playWrong();
-      triggerReaction('lose', 'راحت عليكم! 😅', 2200);
+      triggerReaction('lose', 'راحت عليكم!', 2200);
     }
 
     setUsedTiles((prev) => ({ ...prev, [activeTile.tileKey]: winner }));
@@ -500,10 +500,10 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
               showBubble
             />
           </div>
-          <h1 className="text-base sm:text-xl font-black text-white tracking-wide truncate">جَمْرَيْن 🔥</h1>
+          <h1 className="text-base sm:text-xl font-black text-white tracking-wide truncate">جَمْرَيْن</h1>
         </div>
 
-        {/* Center Controls: المواضيع ⚙️ + تغيير الأسئلة 🎯 + مستوى الصعوبة */}
+        {/* Center Controls: المواضيع + تغيير الأسئلة + مستوى الصعوبة */}
         <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-center">
           <button
             onClick={() => {
@@ -514,7 +514,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
             title="تبديل أو اختيار المواضيع"
           >
             <Settings className="w-3.5 h-3.5" />
-            <span className="hidden md:inline">المواضيع ({topics.length}) ⚙️</span>
+            <span className="hidden md:inline">المواضيع ({topics.length})</span>
             <span className="md:hidden">المواضيع</span>
           </button>
 
@@ -596,7 +596,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
             {Object.keys(usedTiles).length > 0 && (
               <div className="rounded-2xl bg-amber-50 border-2 border-[#FFB703] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-[#9A3412]">
                 <span>
-                  📌 تم لعب {Object.keys(usedTiles).length} من أصل 36 سؤالاً — إذا بدّلت أي موضوع الآن فستُخصم الأسئلة التي سبق لعبها في نفس الخانة تلقائياً من الموضوع الجديد.
+                  تم لعب {Object.keys(usedTiles).length} من أصل 36 سؤالاً — إذا بدّلت أي موضوع الآن فستُخصم الأسئلة التي سبق لعبها في نفس الخانة تلقائياً من الموضوع الجديد.
                 </span>
                 {allSixPicked && bothTeamNamesReady && (
                   <button
@@ -868,9 +868,9 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
                 >
                   {bothTeamNamesReady
                     ? Object.keys(usedTiles).length > 0
-                      ? 'متابعة لوحة اللعب 🔥'
-                      : 'ابدأ لوحة الـ 36 سؤال 🔥'
-                    : 'سمّ الفريقين أولاً لبدء اللعب ✍️'}
+                      ? 'متابعة لوحة اللعب'
+                      : 'ابدأ لوحة الـ 36 سؤال'
+                    : 'سمّ الفريقين أولاً لبدء اللعب'}
                 </button>
               )}
             </div>
@@ -957,7 +957,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
             <h2 className="text-3xl font-black text-[#24141D]">
               {team1Score === team2Score
                 ? 'تعادل ملحمي بين الفريقين!'
-                : `الفائز: ${team1Score > team2Score ? team1Name : team2Name} 🏆`}
+                : `الفائز: ${team1Score > team2Score ? team1Name : team2Name}`}
             </h2>
             <div className="grid grid-cols-2 gap-4">
               <div className="p-4 rounded-2xl bg-[#FFF8EE] border border-amber-300">
@@ -1091,7 +1091,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
           <div className="w-full max-w-2xl rounded-3xl bg-[#FFFBF5] border-2 border-[#FF6B00] p-5 sm:p-7 shadow-2xl space-y-5 text-[#24141D]">
             <div className="flex items-center justify-between gap-2">
               <div>
-                <h2 className="text-xl sm:text-2xl font-black text-[#24141D]">كم مرة لعبت جَمْرَيْن؟ 🎯</h2>
+                <h2 className="text-xl sm:text-2xl font-black text-[#24141D]">كم مرة لعبت جَمْرَيْن؟</h2>
                 <p className="text-xs sm:text-sm font-bold text-[#6B4F5E] mt-1">
                   اختر عدد المرات لنقدّم لك مجموعة الأسئلة الجديدة مباشرة (تُحفظ أيضاً الأسئلة التي لعبتها سابقاً ولن تتكرر).
                 </p>
@@ -1162,11 +1162,11 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
               <span className="px-3.5 py-1.5 rounded-xl bg-[#24141D] text-white font-black text-xs sm:text-sm tabular-nums">
                 {activeTile.topic.icon} {activeTile.topic.name} · {activeTile.points} نقطة
                 {activeTile.points === 200 ? ' (سهل)' : activeTile.points === 400 ? ' (متوسط)' : ' (تحدي)'}
-                {pitActive ? ' · الحفرة ×2 🕳️' : ''}
+                {pitActive ? ' · الحفرة ×2' : ''}
               </span>
               {activeTile.question.difficulty === 'legendary' && (
                 <span className="px-3 py-1.5 rounded-xl bg-[#24141D] border border-[#FFB703] text-[#FFB703] font-black text-xs sm:text-sm">
-                  🔥 أسطوري ×5
+                  أسطوري ×5
                 </span>
               )}
               <span className="px-3 py-1.5 rounded-xl bg-white/20 text-white font-black text-xs sm:text-sm">
@@ -1180,7 +1180,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
                   timer <= 10 ? 'text-[#E62E1B]' : 'text-[#D9480F]'
                 }`}
               >
-                ⏱️ {timer}ث
+                {timer}ث
               </span>
               <button
                 onClick={() => setActiveTile(null)}
@@ -1234,7 +1234,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
                   {showHint && (
                     <div className="max-w-2xl space-y-1">
                       <div className="px-4 py-2 rounded-2xl bg-[#FFF3DF] border-2 border-[#FFB703] text-[#9A3412] text-sm sm:text-base font-black shadow-sm">
-                        💡 تلميح: {activeHintText}
+                        تلميح: {activeHintText}
                       </div>
                       {hintDeductionNotice && (
                         <div className="text-[11px] sm:text-xs font-bold text-[#B91C1C]">
@@ -1246,7 +1246,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
 
                   {twoAnswersActive && (
                     <div className="px-3.5 py-1.5 rounded-xl bg-emerald-50 border border-emerald-300 text-xs sm:text-sm font-black text-[#047857]">
-                      ✌️ وسيلة جوابين مفعّلة — للفريق محاولتان للإجابة!
+                      وسيلة جوابين مفعّلة — للفريق محاولتان للإجابة!
                     </div>
                   )}
 
@@ -1279,19 +1279,19 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
                     onClick={() => resolveQuestion('none')}
                     className="py-5 px-5 rounded-2xl bg-rose-50 hover:bg-rose-100 border-2 border-[#E62E1B]/40 text-[#B91C1C] font-black text-base sm:text-lg cursor-pointer"
                   >
-                    ❌ محد جاوب
+                    محد جاوب
                   </button>
                   <button
                     onClick={() => resolveQuestion(1)}
                     className="py-5 px-5 rounded-2xl bg-[#FFB703] hover:bg-[#f5ad00] text-[#24141D] font-black text-base sm:text-lg cursor-pointer shadow-md"
                   >
-                    🏆 {team1Name} جاوب (+{pitActive ? activeTile.points * 2 : activeTile.points})
+                    {team1Name} جاوب (+{pitActive ? activeTile.points * 2 : activeTile.points})
                   </button>
                   <button
                     onClick={() => resolveQuestion(2)}
                     className="py-5 px-5 rounded-2xl bg-[#0D9488] hover:bg-[#0f766e] text-white font-black text-base sm:text-lg cursor-pointer shadow-md"
                   >
-                    🏆 {team2Name} جاوب (+{pitActive ? activeTile.points * 2 : activeTile.points})
+                    {team2Name} جاوب (+{pitActive ? activeTile.points * 2 : activeTile.points})
                   </button>
                 </div>
               </div>
@@ -1337,7 +1337,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
                   >
                     <Lightbulb className="w-4 h-4 sm:w-5 sm:h-5" />
                     <span>
-                      {showHint ? 'تم عرض التلميح' : `تلميح 💡 (-${getHintCost(activeTile.points)})`}
+                      {showHint ? 'تم عرض التلميح' : `تلميح (-${getHintCost(activeTile.points)})`}
                     </span>
                   </button>
                   <button
@@ -1347,7 +1347,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
                     }}
                     className="flex-1 py-3.5 rounded-2xl bg-gradient-to-l from-[#FF6B00] to-[#E62E1B] text-white font-black text-base sm:text-lg cursor-pointer shadow-lg"
                   >
-                    👁️ إظهار الإجابة
+                    إظهار الإجابة
                   </button>
                 </div>
               </div>

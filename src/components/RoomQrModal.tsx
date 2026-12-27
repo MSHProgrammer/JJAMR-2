@@ -83,7 +83,7 @@ export const RoomQrModal: React.FC<RoomQrModalProps> = ({
     try {
       const pngUrl = await generateDownloadableQrCardPng({
         roomCode: cleanCode,
-        gameTitle: gameTitle ? `${gameIcon || '🔥'} ${gameTitle}` : undefined,
+        gameTitle: gameTitle ? `${gameIcon || ''} ${gameTitle}` : undefined,
         darkColor: activePreset.dark,
       });
       const link = document.createElement('a');
@@ -109,10 +109,10 @@ export const RoomQrModal: React.FC<RoomQrModalProps> = ({
           <div className="flex items-center gap-2.5">
             <QrCode className="w-5 h-5 text-orange-500" />
             <div>
-              <h2 className="text-lg font-black text-[#23140E]">منشئ QR للدخول السريع 📱</h2>
+              <h2 className="text-lg font-black text-[#23140E]">منشئ QR للدخول السريع</h2>
               {gameTitle && (
                 <p className="text-[11px] font-bold text-[#6B4E40]">
-                  {gameIcon || '🔥'} {gameTitle}
+                  {gameIcon || ''} {gameTitle}
                 </p>
               )}
             </div>
@@ -235,7 +235,7 @@ export const RoomQrModal: React.FC<RoomQrModalProps> = ({
                 className="py-3 px-4 rounded-xl bg-gradient-to-l from-orange-500 to-amber-500 hover:brightness-105 text-white font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-50"
               >
                 <Download className="w-4 h-4" />
-                <span>{downloading ? 'جاري التحميل...' : 'تحميل بطاقة QR ⬇️'}</span>
+                <span>{downloading ? 'جاري التحميل...' : 'تحميل بطاقة QR'}</span>
               </button>
             </div>
           )}

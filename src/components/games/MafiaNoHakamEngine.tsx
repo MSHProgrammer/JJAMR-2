@@ -30,27 +30,27 @@ type Role = 'mafia' | 'doctor' | 'detective' | 'citizen';
 
 const ROLE_LABELS: Record<Role, { title: string; desc: string; icon: string; color: string }> = {
   mafia: {
-    title: 'مافيا 🕶️',
+    title: 'مافيا',
     desc: 'تختار في كل ليلة ضحية لإقصائها من المدينة وحاول إقناع الجميع ببراءتك نهاراً.',
-    icon: '🕶️',
+    icon: '',
     color: 'text-[#B91C1C] border-[#E62E1B] bg-rose-50',
   },
   doctor: {
-    title: 'طبيب 🩺',
+    title: 'طبيب',
     desc: 'تختار في كل ليلة شخصاً واحداً لحمايته وإنقاذه من هجوم المافيا.',
-    icon: '🩺',
+    icon: '',
     color: 'text-[#047857] border-[#10B981] bg-emerald-50',
   },
   detective: {
-    title: 'محقق 🔎',
+    title: 'محقق',
     desc: 'تفحص هوية لاعب واحد كل ليلة لتعرف إن كان من المافيا أم مواطناً بريئاً.',
-    icon: '🔎',
+    icon: '',
     color: 'text-[#0F766E] border-[#0D9488] bg-teal-50',
   },
   citizen: {
-    title: 'مواطن 🏘️',
+    title: 'مواطن',
     desc: 'راقب النقاشات وصوّت بذكاء في النهار لإخراج عناصر المافيا.',
-    icon: '🏘️',
+    icon: '',
     color: 'text-[#9A3412] border-[#FFB703] bg-[#FFF3DF]',
   },
 };
@@ -118,7 +118,7 @@ export const MafiaNoHakamEngine: React.FC<MafiaNoHakamEngineProps> = ({
 
   useEffect(() => {
     if (activePhase === 'day_announcement') {
-      triggerReaction('shocked', 'أشرق الصباح! 🌅', 2200);
+      triggerReaction('shocked', 'أشرق الصباح!', 2200);
     } else if (activePhase === 'game_over') {
       SoundFX.playVictory();
       void confetti({ particleCount: 90, spread: 75, origin: { y: 0.6 } });
@@ -128,9 +128,9 @@ export const MafiaNoHakamEngine: React.FC<MafiaNoHakamEngineProps> = ({
         const iWon =
           (myRole === 'mafia' && activeWin === 'mafia') ||
           (myRole !== 'mafia' && activeWin === 'citizens');
-        triggerReaction(iWon ? 'win' : 'lose', iWon ? 'انتصرنا! 🏆' : 'هاردلك! 😅', 3400);
+        triggerReaction(iWon ? 'win' : 'lose', iWon ? 'انتصرنا!' : 'هاردلك!', 3400);
       } else {
-        triggerReaction('win', activeWin === 'citizens' ? 'فاز المواطنون! 🎉' : 'فازت المافيا! 🕶️', 3200);
+        triggerReaction('win', activeWin === 'citizens' ? 'فاز المواطنون!' : 'فازت المافيا!', 3200);
       }
     }
   }, [activePhase, isOnline, mf, offlineWinner, localPlayerId, triggerReaction]);
@@ -216,7 +216,7 @@ export const MafiaNoHakamEngine: React.FC<MafiaNoHakamEngineProps> = ({
     } else if (nightStep === 'detective') {
       const targetName = offlinePlayers.find((p) => p.id === targetId)?.name || '';
       const isMaf = rolesByPlayer[targetId] === 'mafia';
-      setDetectiveInspectMsg(`${targetName}: ${isMaf ? 'من المافيا 🕶️' : 'مواطن بريء ✅'}`);
+      setDetectiveInspectMsg(`${targetName}: ${isMaf ? 'من المافيا' : 'مواطن بريء'}`);
     }
   };
 
@@ -261,7 +261,7 @@ export const MafiaNoHakamEngine: React.FC<MafiaNoHakamEngineProps> = ({
       <div className="flex items-center justify-between rounded-3xl bg-white border border-rose-200 p-4 shadow-[0_8px_24px_rgba(230,46,27,0.08)]">
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#E62E1B] to-[#FF6B00] flex items-center justify-center text-2xl shadow-sm">
-            🎭
+           
           </div>
           <div>
             <h1 className="text-xl font-black text-[#24141D]">مافيا بدون حكم</h1>
@@ -346,7 +346,7 @@ export const MafiaNoHakamEngine: React.FC<MafiaNoHakamEngineProps> = ({
             onClick={startOfflineMafia}
             className="w-full py-4 rounded-2xl bg-gradient-to-l from-[#E62E1B] to-[#FF6B00] text-white font-black text-lg shadow-lg shadow-rose-500/20 cursor-pointer"
           >
-            توزيع الأدوار السري وبدء اللعبة 🎭
+            توزيع الأدوار السري وبدء اللعبة
           </button>
         </div>
       )}
@@ -369,7 +369,7 @@ export const MafiaNoHakamEngine: React.FC<MafiaNoHakamEngineProps> = ({
                   }}
                   className="px-8 py-3.5 rounded-2xl bg-[#E62E1B] text-white font-black cursor-pointer"
                 >
-                  حفظت دوري السري ✅
+                  حفظت دوري السري
                 </button>
               ) : (
                 <p className="text-sm text-[#6B4F5E] font-bold">
@@ -436,7 +436,7 @@ export const MafiaNoHakamEngine: React.FC<MafiaNoHakamEngineProps> = ({
       {activePhase === 'night' && (
         <div className="rounded-3xl bg-[#161028] border-2 border-indigo-400/50 p-6 sm:p-8 text-center space-y-6 text-white shadow-2xl">
           <Moon className="w-12 h-12 text-amber-300 mx-auto" />
-          <h2 className="text-2xl font-black text-white">حلّ الليل على المدينة 🌙</h2>
+          <h2 className="text-2xl font-black text-white">حلّ الليل على المدينة</h2>
 
           {isOnline && mf && myOnlineRole ? (
             !activeAliveIds.includes(localPlayerId || '') ? (
@@ -475,10 +475,10 @@ export const MafiaNoHakamEngine: React.FC<MafiaNoHakamEngineProps> = ({
               <p className="text-lg font-black text-amber-300">
                 دور:{' '}
                 {nightStep === 'mafia'
-                  ? 'المافيا 🕶️'
+                  ? 'المافيا'
                   : nightStep === 'doctor'
-                    ? 'الطبيب 🩺'
-                    : 'المحقق 🔎'}
+                    ? 'الطبيب'
+                    : 'المحقق'}
               </p>
               <button
                 onClick={() => {
@@ -487,7 +487,7 @@ export const MafiaNoHakamEngine: React.FC<MafiaNoHakamEngineProps> = ({
                 }}
                 className="px-8 py-3.5 rounded-2xl bg-indigo-500 hover:bg-indigo-400 text-white font-black cursor-pointer"
               >
-                أنا صاحب الدور — جاهز 👀
+                أنا صاحب الدور — جاهز
               </button>
             </div>
           ) : detectiveInspectMsg ? (
@@ -499,7 +499,7 @@ export const MafiaNoHakamEngine: React.FC<MafiaNoHakamEngineProps> = ({
                 onClick={() => finishOfflineNight(nightChoices)}
                 className="w-full py-3.5 rounded-2xl bg-[#FFB703] text-[#24141D] font-black cursor-pointer"
               >
-                إعلان الصباح ☀️
+                إعلان الصباح
               </button>
             </div>
           ) : (
@@ -534,7 +534,7 @@ export const MafiaNoHakamEngine: React.FC<MafiaNoHakamEngineProps> = ({
       {activePhase === 'day_announcement' && (
         <div className="rounded-3xl bg-white border-2 border-[#FFB703] p-8 text-center space-y-6 shadow-[0_12px_30px_rgba(255,183,3,0.14)]">
           <Sun className="w-12 h-12 text-[#FFB703] mx-auto" />
-          <h2 className="text-2xl font-black text-[#24141D]">أشرق الصباح — تقرير الليلة ☀️</h2>
+          <h2 className="text-2xl font-black text-[#24141D]">أشرق الصباح — تقرير الليلة</h2>
           <p className="text-lg font-bold text-[#9A3412] bg-[#FFF8EE] border border-amber-200 rounded-2xl p-5 max-w-lg mx-auto">
             {isOnline && mf ? mf.lastNightSummary : nightSummary}
           </p>
@@ -547,7 +547,7 @@ export const MafiaNoHakamEngine: React.FC<MafiaNoHakamEngineProps> = ({
               }}
               className="px-8 py-3.5 rounded-2xl bg-gradient-to-l from-[#FFB703] to-[#FF6B00] text-white font-black cursor-pointer"
             >
-              بدء نقاش النهار (60ث) 💬
+              بدء نقاش النهار (60ث)
             </button>
           )}
         </div>
@@ -556,8 +556,8 @@ export const MafiaNoHakamEngine: React.FC<MafiaNoHakamEngineProps> = ({
       {/* DAY DISCUSSION (60s timer) */}
       {activePhase === 'day_discussion' && (
         <div className="rounded-3xl bg-white border-2 border-[#FFB703] p-8 text-center space-y-6 shadow-[0_12px_30px_rgba(255,183,3,0.14)]">
-          <div className="text-4xl font-black text-[#FF6B00] tabular-nums">⏱️ {discussionTimer}ث</div>
-          <h2 className="text-2xl font-black text-[#24141D]">وقت النقاش وتبادل الاتهامات! 🗣️</h2>
+          <div className="text-4xl font-black text-[#FF6B00] tabular-nums">{discussionTimer}ث</div>
+          <h2 className="text-2xl font-black text-[#24141D]">وقت النقاش وتبادل الاتهامات!</h2>
           <p className="text-sm text-[#5C4350] font-readex">
             الأحياء الآن: {displayPlayers.filter((p) => activeAliveIds.includes(p.id)).map((p) => p.name).join(' · ')}
           </p>
@@ -575,7 +575,7 @@ export const MafiaNoHakamEngine: React.FC<MafiaNoHakamEngineProps> = ({
               }}
               className="px-8 py-3.5 rounded-2xl bg-[#E62E1B] text-white font-black cursor-pointer"
             >
-              انتقل للتصويت والطرد 🗳️
+              انتقل للتصويت والطرد
             </button>
           )}
         </div>
@@ -619,8 +619,8 @@ export const MafiaNoHakamEngine: React.FC<MafiaNoHakamEngineProps> = ({
           <Trophy className="w-16 h-16 text-[#FFB703] mx-auto" />
           <h2 className="text-3xl font-black text-[#24141D]">
             {(isOnline && mf ? mf.winner : offlineWinner) === 'citizens'
-              ? 'انتصر المواطنون وتطهّرت المدينة! 🎉'
-              : 'سيطرت المافيا على المدينة! 🕶️🔥'}
+              ? 'انتصر المواطنون وتطهّرت المدينة!'
+              : 'سيطرت المافيا على المدينة!'}
           </h2>
           <div className="max-w-md mx-auto grid grid-cols-1 gap-2 text-sm">
             {displayPlayers.map((p) => {

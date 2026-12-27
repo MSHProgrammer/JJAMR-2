@@ -88,11 +88,11 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   const handleCardClick = (game: GameConfig) => {
     SoundFX.playClick();
     if (game.underMaintenance || !game.isActive) {
-      triggerReaction('shocked', 'تحت الصيانة 🔧', 2000);
+      triggerReaction('shocked', 'تحت الصيانة', 2000);
       onShowMaintenance(game);
       return;
     }
-    triggerReaction('picking_game', `اخترنا ${game.title}! 🎮`, 2400);
+    triggerReaction('picking_game', `اخترنا ${game.title}!`, 2400);
     if (game.supportsOffline && game.supportsOnline) {
       setModePickerGame(game);
       return;
@@ -108,7 +108,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
     const cleaned = draftName.trim().slice(0, 15);
     if (cleaned.length >= 1) {
       onUpdatePlayerName(cleaned);
-      triggerReaction('excited', `حياك يا ${cleaned}! 🔥`, 2200);
+      triggerReaction('excited', `حياك يا ${cleaned}!`, 2200);
     } else {
       setDraftName(playerName);
     }
@@ -145,7 +145,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                   onClick={() => {
                     SoundFX.playTileSelect();
                     setShowAvatarDrawer((v) => !v);
-                    triggerReaction('excited', 'شخصيتك جاهزة! ✨', 1800);
+                    triggerReaction('excited', 'شخصيتك جاهزة!', 1800);
                   }}
                   title="اضغط لتغيير شخصيتك وخلفية صورتك"
                   className="cursor-pointer shrink-0 focus:outline-none"
@@ -255,7 +255,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-l from-[#1C140A] to-[#0F0A06] border border-amber-400/70 text-amber-300 text-xs sm:text-sm font-black cursor-pointer shadow-sm hover:brightness-110 transition"
                   >
                     <Crown className="w-4 h-4 text-amber-400" />
-                    <span>تخصيص الألوان والأنميشن ✨</span>
+                    <span>تخصيص الألوان والأنميشن</span>
                   </button>
 
                   <button
@@ -270,20 +270,6 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     <span>العرض على التلفاز</span>
                   </button>
                 </>
-              )}
-
-              {!eduMode && (
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="px-3 py-2 rounded-xl bg-white/80 border border-amber-200 text-xs font-black text-orange-700">
-                    🎯 {games.length} ألعاب جماعية
-                  </span>
-                  <span className="px-3 py-2 rounded-xl bg-white/80 border border-amber-200 text-xs font-black text-amber-700">
-                    📚 1,400+ سؤال موثّق
-                  </span>
-                  <span className="px-3 py-2 rounded-xl bg-white/80 border border-emerald-200 text-xs font-black text-emerald-700">
-                    👥 حتى 100 لاعب بالغرفة
-                  </span>
-                </div>
               )}
             </div>
 
@@ -314,7 +300,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                         onClick={() => {
                           SoundFX.playTileSelect();
                           onUpdatePlayerAvatar(char.id);
-                          triggerReaction('excited', 'تم اختيار شخصيتك! 🎉', 2200);
+                          triggerReaction('excited', 'تم اختيار شخصيتك!', 2200);
                         }}
                         title={char.tagline}
                         className={`relative flex items-center justify-center p-1.5 rounded-xl cursor-pointer transition-all ${
@@ -384,7 +370,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             whileTap={{ scale: 0.99 }}
             onClick={() => {
               SoundFX.playTileSelect();
-              triggerReaction('picking_game', 'يلا أوفلاين! 📱', 2200);
+              triggerReaction('picking_game', 'يلا أوفلاين!', 2200);
               setFilter('offline');
               const firstOffline = games.find((g) => g.supportsOffline && g.isActive && !g.underMaintenance);
               if (firstOffline) onSelectOfflineGame(firstOffline);
@@ -408,7 +394,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             whileTap={{ scale: 0.99 }}
             onClick={() => {
               SoundFX.playTileSelect();
-              triggerReaction('picking_game', 'غرفة أونلاين! 🌐', 2200);
+              triggerReaction('picking_game', 'غرفة أونلاين!', 2200);
               onSelectOnlineCreate('broken_tv');
             }}
             className="text-right group rounded-2xl bg-white hover:bg-[#FFFDF9] border-2 border-orange-200/80 hover:border-orange-400 p-5 shadow-sm hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-4"
@@ -430,7 +416,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
             whileTap={{ scale: 0.99 }}
             onClick={() => {
               SoundFX.playTileSelect();
-              triggerReaction('excited', 'ندخل برمز الدعوة! 🔑', 2200);
+              triggerReaction('excited', 'ندخل برمز الدعوة!', 2200);
               onSelectOnlineJoin();
             }}
             className="text-right group rounded-2xl bg-white hover:bg-[#FFFDF9] border-2 border-teal-200/80 hover:border-teal-400 p-5 shadow-sm hover:shadow-md transition-all cursor-pointer flex items-center justify-between gap-4"
@@ -456,7 +442,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
       <section className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h2 className="text-2xl font-black text-[#23140E]">اختر لعبتك وابدأ التحدي 🎉</h2>
+            <h2 className="text-2xl font-black text-[#23140E]">اختر لعبتك وابدأ التحدي</h2>
             <p className="text-xs sm:text-sm text-[#6B4E40] font-readex mt-1">
               جميع الألعاب متاحة مجاناً بدون إعلانات أو حدود زمنية
             </p>
@@ -523,7 +509,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                     {locked ? (
                       <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-400 text-[#23140E] text-xs font-black shadow">
                         <Wrench className="w-3.5 h-3.5" />
-                        <span>🔧 تحت التعديل والصيانة</span>
+                        <span>تحت التعديل والصيانة</span>
                       </span>
                     ) : (
                       <span className="text-xs font-black text-[#23140E] bg-white/90 backdrop-blur-xs px-3 py-1.5 rounded-xl border border-amber-200 shadow-xs">

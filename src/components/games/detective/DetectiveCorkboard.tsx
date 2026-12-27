@@ -290,7 +290,7 @@ export const DetectiveCorkboard: React.FC<DetectiveCorkboardProps> = ({
         <div className="flex items-center gap-2">
           <span className="text-[#F08088] font-bold">
             {linkSourceId
-              ? '🔴 وضع مدّ الخيط نشط: اضغط على زر «وصل هنا» في البطاقة الثانية'
+              ? 'وضع مدّ الخيط نشط: اضغط على زر «وصل هنا» في البطاقة الثانية'
               : 'للربط بالخيط الأحمر: اضغط أيقونة السلسلة على البطاقة الأولى ثم الثانية'}
           </span>
         </div>
@@ -464,7 +464,7 @@ export const DetectiveCorkboard: React.FC<DetectiveCorkboardProps> = ({
                     className="bg-[#0D0C10] border border-white/10 rounded-lg px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]"
                   >
                     <span className="truncate text-[#F3EFE6]">
-                      {a?.title || '?'} ↔ {b?.title || '?'}{' '}
+                      {a?.title || '?'} {b?.title || '?'}{' '}
                       <span className="text-[#F08088]">({l.label})</span>
                     </span>
                     <button

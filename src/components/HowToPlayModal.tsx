@@ -22,7 +22,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({
       <div className="w-full max-w-3xl max-h-[88vh] flex flex-col rounded-3xl bg-white border-2 border-amber-300 shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-6 py-4 border-b border-amber-200 bg-[#FFF8EE]">
           <div className="flex items-center gap-2.5">
-            <span className="text-2xl">📖</span>
+            <span className="text-2xl"></span>
             <h2 className="text-xl font-black text-[#23140E]">قواعد وطريقة اللعب</h2>
           </div>
           <button
@@ -103,7 +103,7 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({
 
             {activeGame.underMaintenance && (
               <div className="rounded-2xl bg-amber-50 border border-amber-300 p-4 text-amber-900 text-sm font-bold">
-                🔧 هذه اللعبة حالياً تحت التعديل والصيانة: {activeGame.maintenanceNote || 'قريباً بتحديث جديد!'}
+                هذه اللعبة حالياً تحت التعديل والصيانة: {activeGame.maintenanceNote || 'قريباً بتحديث جديد!'}
               </div>
             )}
 

@@ -7,7 +7,6 @@ import { GAMING_TOPICS } from './jamrain/gaming.ts';
 import { FOOD_TOPICS } from './jamrain/food.ts';
 import { HISTORY_TOPICS } from './jamrain/history.ts';
 import { RELIGION_TOPICS } from './jamrain/religion.ts';
-import { resolveQuestionVisualImage } from './jamrainImagePools.ts';
 
 import religionExpanded from './jamrain/expanded/religion.json' with { type: 'json' };
 import cultureExpanded from './jamrain/expanded/culture.json' with { type: 'json' };
@@ -148,9 +147,6 @@ export function buildDefaultJamrainQuestions(): Question[] {
   const result: Question[] = [];
 
   ALL_JAMRAIN_TOPIC_SPECS.forEach((spec) => {
-    const coverImage = getDefaultTopicCoverImage(spec.id);
-    let seed = 0;
-
     const tiers: Array<{ points: 200 | 400 | 600; items: JamrainTopicSpec['tier200'] }> = [
       { points: 200, items: spec.tier200 },
       { points: 400, items: spec.tier400 },
@@ -159,9 +155,6 @@ export function buildDefaultJamrainQuestions(): Question[] {
 
     tiers.forEach(({ points, items }) => {
       items.forEach((fact, idx) => {
-        const visualImage =
-          fact.image ||
-          resolveQuestionVisualImage(fact.q, spec.id, spec.sectionId, seed++, coverImage);
         result.push({
           id: `q_${spec.id}_${points}_${idx + 1}`,
           topicId: spec.id,
@@ -171,7 +164,7 @@ export function buildDefaultJamrainQuestions(): Question[] {
           answer: fact.a,
           hint: fact.hint,
           explanation: fact.explanation,
-          image: visualImage,
+          image: fact.image,
         });
       });
     });
@@ -181,9 +174,6 @@ export function buildDefaultJamrainQuestions(): Question[] {
       spec.tierLegendary.forEach((fact, idx) => {
         const ratio = len > 0 ? idx / len : 0;
         const points: 200 | 400 | 600 = ratio < 1 / 3 ? 200 : ratio < 2 / 3 ? 400 : 600;
-        const visualImage =
-          fact.image ||
-          resolveQuestionVisualImage(fact.q, spec.id, spec.sectionId, seed++, coverImage);
         result.push({
           id: `q_${spec.id}_legendary_${idx + 1}`,
           topicId: spec.id,
@@ -193,7 +183,7 @@ export function buildDefaultJamrainQuestions(): Question[] {
           answer: fact.a,
           hint: fact.hint,
           explanation: fact.explanation,
-          image: visualImage,
+          image: fact.image,
         });
       });
     }

@@ -66,10 +66,10 @@ export const NameOnboardingModal: React.FC<NameOnboardingModalProps> = ({
               mood="excited"
               reactionKey={previewKey}
               showBubble
-              bubbleText={`أهلاً بك! (${selectedInfo.tagline}) 👋`}
+              bubbleText={`أهلاً بك! (${selectedInfo.tagline})`}
             />
           </div>
-          <h2 className="text-2xl font-black text-[#23140E] mb-1">أهلاً بك في جَمْر 🔥</h2>
+          <h2 className="text-2xl font-black text-[#23140E] mb-1">أهلاً بك في جَمْر</h2>
           <p className="text-xs sm:text-sm text-[#5A3E32] font-readex leading-relaxed">
             {CHARACTERS_ENABLED
               ? 'اكتب اسمك المستعار واختر شخصيتك وخلفية صورتك لتتفاعل معك في كل فوز وشات!'
@@ -110,7 +110,7 @@ export const NameOnboardingModal: React.FC<NameOnboardingModalProps> = ({
                     onClick={onOpenAvatarCropper}
                     className="text-[11px] font-black bg-orange-500 text-white px-2.5 py-1 rounded-full cursor-pointer"
                   >
-                    📸 صورة من الاستوديو
+                    صورة من الاستوديو
                   </button>
                 )}
                 <span className="text-[11px] font-black text-[#5A3E32] bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">

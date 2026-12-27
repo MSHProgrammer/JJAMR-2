@@ -16,9 +16,20 @@ export interface ActiveCheatEntry {
 }
 
 const CHEATS_STORAGE_KEY = 'jamr_active_cheats_v1';
-const PLUS_SECRET_CODE = 'pls1';
+const PLUS_SECRET_CODES = new Set(['pls1', 'pls']);
 const EDU_SECRET_CODE = 'edu';
 const LIVE_SECRET_CODE = 'live';
+const GALAXY_SECRET_CODE = 'galaxy';
+const ADMIN2_SECRET_CODE = 'admin2';
+
+function normalizeCodeInput(value: string): string {
+  return value
+    .replace(/[\u0660-\u0669]/g, (d) => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/\s+/g, '')
+    .trim()
+    .toLowerCase();
+}
 
 export function loadActiveCheats(): ActiveCheatEntry[] {
   try {
@@ -43,6 +54,8 @@ interface SecretCodesModalProps {
   onUnlockPlus?: () => void;
   onActivateEduMode?: () => void;
   onActivateLiveMode?: () => void;
+  onActivateGalaxyMode?: () => void;
+  onUnlockAdmin?: (token: string | null) => void;
   onCheatActivated?: (cheats: ActiveCheatEntry[]) => void;
   onClose: () => void;
 }
@@ -51,6 +64,8 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
   onUnlockPlus,
   onActivateEduMode,
   onActivateLiveMode,
+  onActivateGalaxyMode,
+  onUnlockAdmin,
   onCheatActivated,
   onClose,
 }) => {
@@ -73,7 +88,7 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
       code: cheatCode.toUpperCase(),
       effectId,
       title: effectTitle,
-      badge: badge || '✨',
+      badge: badge || '',
       description: description || '',
       activatedAt: Date.now(),
     };
@@ -93,7 +108,7 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
     confetti({ particleCount: 95, spread: 80, origin: { y: 0.6 } });
     setError('');
     setCode('');
-    setSuccessMsg('تم تفعيل جميع الميزات الإضافية بنجاح! ✨');
+    setSuccessMsg('تم تفعيل جميع الميزات الإضافية بنجاح!');
     onUnlockPlus?.();
   };
 
@@ -107,7 +122,7 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
     });
     setError('');
     setCode('');
-    setSuccessMsg('تم تفعيل الوضع التعليمي وتغيير مظهر المنصة إلى الأخضر! 🌿');
+    setSuccessMsg('تم تفعيل الوضع التعليمي وتغيير مظهر المنصة إلى الأخضر!');
     onActivateEduMode?.();
   };
 
@@ -121,8 +136,36 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
     });
     setError('');
     setCode('');
-    setSuccessMsg('تم فتح نظام جَمْر لايف للبث المباشر! 🔴');
+    setSuccessMsg('تم فتح نظام جَمْر لايف للبث المباشر!');
     onActivateLiveMode?.();
+  };
+
+  const triggerGalaxyModeActivation = () => {
+    SoundFX.playWin();
+    confetti({
+      particleCount: 110,
+      spread: 90,
+      origin: { y: 0.55 },
+      colors: ['#8B5CF6', '#22D3EE', '#D946EF', '#FFFFFF'],
+    });
+    setError('');
+    setCode('');
+    setSuccessMsg('تم تفعيل وضع المجرة الفضائي!');
+    onActivateGalaxyMode?.();
+  };
+
+  const triggerAdminUnlock = (token: string | null) => {
+    SoundFX.playWin();
+    confetti({
+      particleCount: 100,
+      spread: 85,
+      origin: { y: 0.6 },
+      colors: ['#F59E0B', '#FBBF24', '#FFFFFF', '#1E1409'],
+    });
+    setError('');
+    setCode('');
+    setSuccessMsg('تم تفعيل صلاحيات ومزايا الأدمن!');
+    onUnlockAdmin?.(token);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -136,27 +179,36 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
     setError('');
     setSuccessMsg('');
 
-    if (trimmed.toLowerCase() === PLUS_SECRET_CODE) {
+    const lower = normalizeCodeInput(trimmed);
+
+    if (PLUS_SECRET_CODES.has(lower)) {
       setLoading(false);
       triggerPlusSecretUnlock();
       return;
     }
 
-    if (trimmed.toLowerCase() === EDU_SECRET_CODE) {
+    if (lower === EDU_SECRET_CODE) {
       setLoading(false);
       triggerEduModeActivation();
       return;
     }
 
-    if (trimmed.toLowerCase() === LIVE_SECRET_CODE) {
+    if (lower === LIVE_SECRET_CODE) {
       setLoading(false);
       triggerLiveModeActivation();
       return;
     }
 
+    if (lower === GALAXY_SECRET_CODE) {
+      setLoading(false);
+      triggerGalaxyModeActivation();
+      return;
+    }
+
     const result = await apiFetchJson<{
       ok?: boolean;
-      kind?: 'plus_unlock' | 'edu_mode' | 'live_mode' | 'cheat';
+      kind?: 'plus_unlock' | 'edu_mode' | 'live_mode' | 'galaxy_mode' | 'admin_unlock' | 'cheat';
+      token?: string;
       message?: string;
       error?: string;
       cheat?: { code?: string };
@@ -195,16 +247,32 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
         return;
       }
 
+      if (json.kind === 'galaxy_mode') {
+        triggerGalaxyModeActivation();
+        return;
+      }
+
+      if (json.kind === 'admin_unlock') {
+        triggerAdminUnlock(typeof json.token === 'string' ? json.token : null);
+        return;
+      }
+
       if (json.kind === 'cheat' && json.effect) {
         activateCheatLocally(
           String(json.cheat?.code || trimmed),
           Number(json.effect.id || 1),
           String(json.effect.title || 'ميزة سرية'),
           String(json.effect.description || ''),
-          String(json.effect.badge || '✨')
+          ''
         );
         return;
       }
+    }
+
+    // Local fallback for admin2 when offline/static
+    if (lower === ADMIN2_SECRET_CODE) {
+      triggerAdminUnlock(null);
+      return;
     }
 
     // Local cheat fallback
@@ -219,7 +287,7 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
         localMatch.effectId,
         eff?.title || localMatch.effectTitle,
         eff?.description || localMatch.description || '',
-        eff?.badge || '✨'
+        ''
       );
       return;
     }
@@ -246,7 +314,7 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
         <div className="flex items-center justify-between px-6 py-4 border-b border-amber-200 bg-[#FFF8EE]">
           <div className="flex items-center gap-2">
             <KeyRound className="w-5 h-5 text-orange-500" />
-            <h2 className="text-lg font-black text-[#23140E]">أكواد سرية 🔐</h2>
+            <h2 className="text-lg font-black text-[#23140E]">أكواد سرية</h2>
           </div>
           <button
             type="button"
@@ -259,7 +327,7 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
 
         <div className="p-6 space-y-5">
           <p className="text-xs text-[#5A3E32] font-readex leading-relaxed">
-            أدخل كود الغش السري لتفعيل مزايا وإضافات خاصة داخل المنصة.
+            أدخل الكود السري لتفعيل مزايا وإضافات خاصة داخل المنصة.
           </p>
 
           <form onSubmit={handleSubmit} className="space-y-3">
@@ -320,9 +388,7 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
                     className="rounded-xl bg-amber-50 border border-amber-200 px-3 py-2 text-xs flex items-center justify-between gap-2"
                   >
                     <div className="min-w-0">
-                      <div className="font-black text-[#23140E] truncate">
-                        {c.badge} {c.title}
-                      </div>
+                      <div className="font-black text-[#23140E] truncate">{c.title}</div>
                       <div className="text-[10px] text-[#6B4E40] truncate">{c.description}</div>
                     </div>
                     <span className="text-[10px] font-mono font-black bg-white border border-amber-200 px-2 py-0.5 rounded-md text-orange-700 shrink-0">

@@ -28,22 +28,22 @@ export interface GlowStyleOption {
 }
 
 export const GLOW_STYLE_OPTIONS: GlowStyleOption[] = [
-  { id: 'royal_gold', label: 'الذهب الملكي 👑', color: '#FBBF24', previewClass: 'from-amber-400 to-yellow-500' },
-  { id: 'ember_fire', label: 'جمر متقد 🔥', color: '#F97316', previewClass: 'from-orange-500 to-red-500' },
-  { id: 'emerald_neon', label: 'زمرد نيون 💎', color: '#10B981', previewClass: 'from-emerald-400 to-teal-500' },
-  { id: 'cosmic_purple', label: 'بنفسجي كوني ⚡', color: '#A855F7', previewClass: 'from-purple-500 to-fuchsia-500' },
-  { id: 'arctic_blue', label: 'سماوي ثلجي ❄️', color: '#38BDF8', previewClass: 'from-sky-400 to-cyan-500' },
-  { id: 'crimson_ruby', label: 'ياقوت قرمزي 🌹', color: '#F43F5E', previewClass: 'from-rose-500 to-pink-500' },
+  { id: 'royal_gold', label: 'الذهب الملكي', color: '#FBBF24', previewClass: 'from-amber-400 to-yellow-500' },
+  { id: 'ember_fire', label: 'جمر متقد', color: '#F97316', previewClass: 'from-orange-500 to-red-500' },
+  { id: 'emerald_neon', label: 'زمرد نيون', color: '#10B981', previewClass: 'from-emerald-400 to-teal-500' },
+  { id: 'cosmic_purple', label: 'بنفسجي كوني', color: '#A855F7', previewClass: 'from-purple-500 to-fuchsia-500' },
+  { id: 'arctic_blue', label: 'سماوي ثلجي', color: '#38BDF8', previewClass: 'from-sky-400 to-cyan-500' },
+  { id: 'crimson_ruby', label: 'ياقوت قرمزي', color: '#F43F5E', previewClass: 'from-rose-500 to-pink-500' },
 ];
 
 export const PLUS_TITLES = [
-  'عضو جَمْر بلس الملكي 👑',
-  'نجم المجلس 🌟',
-  'المحقق الذهبي 🕵️‍♂️',
-  'أسطورة الدوبلاج 🎙️',
-  'ملك التحديات 🔥',
-  'أيقونة الجلسة 💎',
-  'سيد الألغاز 🧩',
+  'عضو جَمْر بلس الملكي',
+  'نجم المجلس',
+  'المحقق الذهبي',
+  'أسطورة الدوبلاج',
+  'ملك التحديات',
+  'أيقونة الجلسة',
+  'سيد الألغاز',
 ];
 
 export const PLUS_AVATAR_FRAMES: Array<{ id: NonNullable<JamrPlusStatus['avatarFrame']>; label: string; ringCss: string }> = [
@@ -77,17 +77,17 @@ export const PLUS_PAYMENT_METHODS: PlusPaymentMethodOption[] = [
 ];
 
 export const EXTRA_10_PLUS_PERKS = [
-  { id: 1, icon: '✨', title: 'التوهج المخصص للاسم والصورة', desc: 'اختر لون التوهج ونمطه ليظهر مضيئاً حول اسمك وأفاتارك في كل الغرف.' },
-  { id: 2, icon: '🖼️', title: 'إطارات بلس الملكية حول الصورة', desc: '5 إطارات فخمة (تاج ذهبي، لهب، ألماس، سبج ملكي).' },
-  { id: 3, icon: '🏅', title: 'ألقاب بلس الحصرية', desc: 'لقب مميز يظهر مع بطاقتك في اللوبي ولوحة النتائج.' },
-  { id: 4, icon: '🎆', title: 'مؤثرات احتفالية متقدمة', desc: 'ألعاب نارية أو نجوم ذهبية أو كونفيتي خاص عند كل فوز.' },
-  { id: 5, icon: '🔊', title: 'حزمة أصوات ملكية مطوّرة', desc: 'نغمات احتفالية إضافية عند الانضمام والإجابة الصحيحة.' },
-  { id: 6, icon: '💬', title: 'تمييز رسائلك في شات الغرف', desc: 'إبراز رسائلك داخل شات الغرفة بلمسة توهج بلس الذهبية.' },
-  { id: 7, icon: '✨', title: 'شرارات وهج بالواجهة الرئيسية', desc: 'تأثيرات بصرية راقية تزيّن بطاقة ملفك في الرئيسية.' },
-  { id: 8, icon: '📺', title: 'البث المباشر على شاشة التلفاز', desc: 'امسح باركود الشاشة الفخم واضغط بث لعرض ألعابكم ونتائجكم لحظياً.' },
-  { id: 9, icon: '📸', title: 'رفع صورة شخصية من الاستوديو', desc: 'قص دائري احترافي لصورتك الخاصة مع خلفيات متدرجة.' },
-  { id: 10, icon: '🛡️', title: 'حفظ الحساب والاشتراك لسنة كاملة', desc: 'ربط دائم بالإيميل وكلمة السر لضمان عدم ضياع أموالك أو مزاياك.' },
-  { id: 11, icon: '💃', title: '50 أنميشن متحرك لكل شخصية', desc: 'اختر من 50 حركة وأنميشن احترافي تتزين به أي شخصية تختارها أو صورتك في كل الغرف.' },
+  { id: 1, icon: '', title: 'التوهج المخصص للاسم والصورة', desc: 'اختر لون التوهج ونمطه ليظهر مضيئاً حول اسمك وأفاتارك في كل الغرف.' },
+  { id: 2, icon: '', title: 'إطارات بلس الملكية حول الصورة', desc: '5 إطارات فخمة (تاج ذهبي، لهب، ألماس، سبج ملكي).' },
+  { id: 3, icon: '', title: 'ألقاب بلس الحصرية', desc: 'لقب مميز يظهر مع بطاقتك في اللوبي ولوحة النتائج.' },
+  { id: 4, icon: '', title: 'مؤثرات احتفالية متقدمة', desc: 'ألعاب نارية أو نجوم ذهبية أو كونفيتي خاص عند كل فوز.' },
+  { id: 5, icon: '', title: 'حزمة أصوات ملكية مطوّرة', desc: 'نغمات احتفالية إضافية عند الانضمام والإجابة الصحيحة.' },
+  { id: 6, icon: '', title: 'تمييز رسائلك في شات الغرف', desc: 'إبراز رسائلك داخل شات الغرفة بلمسة توهج بلس الذهبية.' },
+  { id: 7, icon: '', title: 'شرارات وهج بالواجهة الرئيسية', desc: 'تأثيرات بصرية راقية تزيّن بطاقة ملفك في الرئيسية.' },
+  { id: 8, icon: '', title: 'البث المباشر على شاشة التلفاز', desc: 'امسح باركود الشاشة الفخم واضغط بث لعرض ألعابكم ونتائجكم لحظياً.' },
+  { id: 9, icon: '', title: 'رفع صورة شخصية من الاستوديو', desc: 'قص دائري احترافي لصورتك الخاصة مع خلفيات متدرجة.' },
+  { id: 10, icon: '', title: 'حفظ الحساب والاشتراك لسنة كاملة', desc: 'ربط دائم بالإيميل وكلمة السر لضمان عدم ضياع أموالك أو مزاياك.' },
+  { id: 11, icon: '', title: '50 أنميشن متحرك لكل شخصية', desc: 'اختر من 50 حركة وأنميشن احترافي تتزين به أي شخصية تختارها أو صورتك في كل الغرف.' },
 ];
 
 export function createDefaultPlusStatus(overrides?: Partial<JamrPlusStatus>): JamrPlusStatus {

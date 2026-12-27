@@ -156,7 +156,7 @@ export const FriendsAndNotificationsModal: React.FC<FriendsAndNotificationsModal
         if (claimed.ok && claimed.username) {
           setHandleInput(claimed.username);
           setRegistered(true);
-          setHandleSuccess(`تم استلام وتفعيل اليوزر نيم الإداري: @${claimed.username} 🎉`);
+          setHandleSuccess(`تم استلام وتفعيل اليوزر نيم الإداري: @${claimed.username}`);
           void fetchFriendsState(claimed.username);
           return { ok: true, username: claimed.username };
         }
@@ -183,7 +183,7 @@ export const FriendsAndNotificationsModal: React.FC<FriendsAndNotificationsModal
         onUsernameSaved(uname);
         setHandleInput(uname);
         setRegistered(true);
-        setHandleSuccess(`تم تفعيل اليوزر نيم الإداري: @${uname} 🎉`);
+        setHandleSuccess(`تم تفعيل اليوزر نيم الإداري: @${uname}`);
         void fetchFriendsState(uname);
         return { ok: true, username: uname };
       }
@@ -225,7 +225,7 @@ export const FriendsAndNotificationsModal: React.FC<FriendsAndNotificationsModal
       onUsernameSaved(cleaned);
       setHandleInput(cleaned);
       setRegistered(true);
-      setHandleSuccess(`تم توثيق اليوزر نيم الفريد الخاص بك: @${cleaned} 🎉`);
+      setHandleSuccess(`تم توثيق اليوزر نيم الفريد الخاص بك: @${cleaned}`);
       void fetchFriendsState(cleaned);
       return { ok: true, username: cleaned };
     }
@@ -487,7 +487,7 @@ export const FriendsAndNotificationsModal: React.FC<FriendsAndNotificationsModal
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-black text-[11px]"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                <span>افتح المنصة في تبويب مستقل لمزامنة الأصدقاء بالخادم ↗</span>
+                <span>افتح المنصة في تبويب مستقل لمزامنة الأصدقاء بالخادم</span>
               </a>
             </div>
           )}
@@ -506,7 +506,7 @@ export const FriendsAndNotificationsModal: React.FC<FriendsAndNotificationsModal
               {registered && (
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] font-black text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">
-                    موثّق وفريد ✅
+                    موثّق وفريد
                   </span>
                   <button
                     type="button"
@@ -547,7 +547,7 @@ export const FriendsAndNotificationsModal: React.FC<FriendsAndNotificationsModal
                   </button>
                 </div>
                 <div className="text-[10px] font-bold text-[#7C5D4F]">
-                  💡 تقدر تكتب يوزرك مباشرة أو تلصق رابط/كود الاستلام القادم من الإدارة لاستلام اليوزر فوراً.
+                  تقدر تكتب يوزرك مباشرة أو تلصق رابط/كود الاستلام القادم من الإدارة لاستلام اليوزر فوراً.
                 </div>
               </form>
             )}
@@ -607,7 +607,7 @@ export const FriendsAndNotificationsModal: React.FC<FriendsAndNotificationsModal
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white font-black text-[11px] shadow-xs"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
-                        <span>افتح المنصة في تبويب مستقل الآن ↗</span>
+                        <span>افتح المنصة في تبويب مستقل الآن</span>
                       </a>
                     )}
                   </div>
@@ -731,7 +731,7 @@ export const FriendsAndNotificationsModal: React.FC<FriendsAndNotificationsModal
                           {fr.roomCode
                             ? `يلعب الآن: ${fr.gameTitle || 'غرفة'} (${fr.roomCode})`
                             : fr.isOnline
-                              ? 'متصل الآن في المنصة 🟢'
+                              ? 'متصل الآن في المنصة'
                               : 'غير متصل حالياً'}
                         </div>
 

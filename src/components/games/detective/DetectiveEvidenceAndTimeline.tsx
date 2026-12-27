@@ -204,7 +204,7 @@ export const DetectiveEvidenceAndTimeline: React.FC<DetectiveEvidenceAndTimeline
                   }}
                   className="flex-1 bg-[#7A1219] hover:bg-[#961820] text-[#F3EFE6] py-2.5 rounded-xl text-xs font-black"
                 >
-                  📌 تثبيت على لوحة التحقيق
+                  تثبيت على لوحة التحقيق
                 </button>
                 <button
                   type="button"
@@ -285,7 +285,7 @@ export const DetectiveEvidenceAndTimeline: React.FC<DetectiveEvidenceAndTimeline
               <p className="text-xs text-[#D2CEC4] mt-1 leading-relaxed">{evt.description}</p>
               {evt.contradictionNote && (
                 <p className="text-[11px] text-[#F08088] font-bold mt-1.5 bg-black/40 px-2.5 py-1.5 rounded-lg">
-                  ⚠️ ملاحظة التطابق الزمني: {evt.contradictionNote}
+                  ملاحظة التطابق الزمني: {evt.contradictionNote}
                 </p>
               )}
             </div>

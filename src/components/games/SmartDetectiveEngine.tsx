@@ -849,7 +849,7 @@ export const SmartDetectiveEngine: React.FC<SmartDetectiveEngineProps> = ({
               isHost={isHost}
               onSubmitOnlineAccusation={(suspectId, reason) => {
                 onOnlineAction?.('detective_submit_accusation', { suspectId, reason });
-                showToast('تم اعتماد وإرسال اتهامك السري إلى الغرفة ⚖️');
+                showToast('تم اعتماد وإرسال اتهامك السري إلى الغرفة');
               }}
               onHostCloseCase={() => onOnlineAction?.('detective_close_case')}
               onHostNextCase={() => onOnlineAction?.('detective_next_case')}

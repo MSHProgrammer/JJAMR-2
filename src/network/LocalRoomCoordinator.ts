@@ -988,7 +988,7 @@ export class LocalRoomCoordinator {
               revealedSolution,
               resultsByPlayer,
             },
-            messages: appendSystemChat(room, 'تم إغلاق القضية وكشف الحقيقة لجميع المحققين! 🔍'),
+            messages: appendSystemChat(room, 'تم إغلاق القضية وكشف الحقيقة لجميع المحققين!'),
           };
         }
         break;
@@ -1001,7 +1001,7 @@ export class LocalRoomCoordinator {
             status: 'playing',
             selectedCaseId: nextCaseId,
             detective: createInitialDetectiveState(nextCaseId),
-            messages: appendSystemChat(room, 'بدأ المحققون قضية جديدة الآن! 🕵️'),
+            messages: appendSystemChat(room, 'بدأ المحققون قضية جديدة الآن!'),
           };
         }
         break;

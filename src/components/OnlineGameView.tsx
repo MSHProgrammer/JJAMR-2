@@ -64,7 +64,7 @@ interface OnlineGameViewProps {
   onExit: () => void;
 }
 
-const QUICK_EMOJIS = ['😂', '🔥', '👏', '😱', '🤔', '🎉'];
+const QUICK_EMOJIS = ['كفو', 'ولعت', 'رهيب', 'يا ساتر', 'فكّر', 'مبروك'];
 
 export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
   initialTab,
@@ -244,7 +244,7 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
     const clean = sanitizeAvatarId(av);
     setAvatar(clean);
     onUpdatePlayerAvatar?.(clean);
-    triggerReaction('excited', 'شخصية رهيبة! ✨', 1800);
+    triggerReaction('excited', 'شخصية رهيبة!', 1800);
     try {
       window.localStorage.setItem('jamr_player_avatar', clean);
     } catch {
@@ -272,7 +272,7 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
       return;
     }
     SoundFX.playTileSelect();
-    triggerReaction('picking_game', 'فتحنا الغرفة! 🚀', 2200);
+    triggerReaction('picking_game', 'فتحنا الغرفة!', 2200);
     setErrorMsg('');
     setIsBusy(true);
     await clientRef.current?.createRoom({
@@ -301,7 +301,7 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
       return;
     }
     SoundFX.playTileSelect();
-    triggerReaction('excited', 'دخول سريع! ⚡', 2000);
+    triggerReaction('excited', 'دخول سريع!', 2000);
     setErrorMsg('');
     setIsBusy(true);
     await clientRef.current?.joinRoom({
@@ -328,7 +328,7 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
     if (!txt) return;
     SoundFX.playClick();
     setTypingActive(false);
-    triggerReaction('chat_sent', txt.length <= 4 ? txt : 'تم الإرسال! 💬', 1600);
+    triggerReaction('chat_sent', txt.length <= 4 ? txt : 'تم الإرسال!', 1600);
     clientRef.current?.send({ type: 'chat_message', text: txt });
     if (!textToSend) setChatInput('');
   };
@@ -446,7 +446,7 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
                       onClick={() => sendAction({ type: 'detective_next_case' })}
                       className="px-5 py-2.5 rounded-xl bg-orange-500 text-white font-black text-xs cursor-pointer"
                     >
-                      تهيئة القضية الآن 🔍
+                      تهيئة القضية الآن
                     </button>
                   )}
                   <button
@@ -500,7 +500,7 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
                     }`}
                   >
                     {m.isSystem ? (
-                      <span className="shrink-0">🔥</span>
+                      <span className="shrink-0"></span>
                     ) : (
                       <CharacterAvatar
                         avatarId={m.senderAvatar}
@@ -568,7 +568,7 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-white border-2 border-amber-200 shadow-sm p-5">
           <div className="flex items-center gap-4">
             <div className="w-14 h-14 rounded-2xl bg-[#FFF7ED] border border-amber-200 flex items-center justify-center text-4xl">
-              {currentGame?.icon || '🌐'}
+              {currentGame?.icon || ''}
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -608,7 +608,7 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
                 className="px-4 py-2.5 rounded-xl bg-gradient-to-l from-[#1C140A] to-[#110C07] border border-amber-400/70 text-amber-300 font-black text-xs flex items-center gap-1.5 cursor-pointer shadow-sm"
               >
                 <Tv className="w-4 h-4 text-amber-400" />
-                <span>بث للشاشة 📺</span>
+                <span>بث للشاشة</span>
               </button>
             )}
             {onOpenFriendsInvite && (
@@ -668,7 +668,7 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
 
                 {room.gameId === 'barrah_salfa' && (
                   <div className="flex items-center rounded-xl bg-white border border-teal-200 px-3.5 py-2.5 text-xs font-bold text-teal-800">
-                    🗳️ سيصوّت الجميع لاختيار موضوع السالفة فور الدخول للعبة!
+                    سيصوّت الجميع لاختيار موضوع السالفة فور الدخول للعبة!
                   </div>
                 )}
 
@@ -789,7 +789,7 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
                 <span>
                   {activePlayersCount < minNeeded
                     ? `بانتظار ${minNeeded - activePlayersCount} لاعبين إضافيين`
-                    : 'ابدأ اللعب الآن 🔥'}
+                    : 'ابدأ اللعب الآن'}
                 </span>
               </button>
             ) : (
@@ -801,7 +801,7 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
 
           {/* Live Text Chat */}
           <div className="lg:col-span-5 rounded-3xl bg-white border-2 border-amber-200 shadow-sm p-5 flex flex-col h-[430px]">
-            <h3 className="text-base font-black text-[#23140E] mb-3">الدردشة المباشرة 💬</h3>
+            <h3 className="text-base font-black text-[#23140E] mb-3">الدردشة المباشرة</h3>
             <div className="flex-1 overflow-y-auto space-y-2 pr-1 text-xs">
               {room.messages.map((m) => {
                 const senderPlayer = room.players.find((p) => p.name === m.senderName);
@@ -817,7 +817,7 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
                     }`}
                   >
                     {m.isSystem ? (
-                      <span className="text-base shrink-0">🔥</span>
+                      <span className="text-base shrink-0"></span>
                     ) : (
                       <CharacterAvatar
                         avatarId={m.senderAvatar}
@@ -1029,7 +1029,7 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
                     onClick={() => {
                       SoundFX.playClick();
                       setSelectedGameId(g.id);
-                      triggerReaction('picking_game', `${g.title}! 🎮`, 1800);
+                      triggerReaction('picking_game', `${g.title}!`, 1800);
                     }}
                     className={`p-3.5 rounded-2xl border-2 text-right flex items-center gap-3 cursor-pointer ${
                       selectedGameId === g.id
@@ -1078,7 +1078,7 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
                     <Gavel className="w-4 h-4 text-orange-500" />
                     <span>{'{بكون حكم!}'} — سأدير النقاط والاعتراضات بنفسي</span>
                   </span>
-                  <span>{isJudgeRoom ? 'نعم ✅' : 'لا'}</span>
+                  <span>{isJudgeRoom ? 'نعم' : 'لا'}</span>
                 </button>
               </div>
             )}
@@ -1086,7 +1086,7 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
             {selectedGameId === 'smart_detective' && (
               <div className="rounded-2xl bg-[#131217] border border-[#C89B3C]/40 p-4 space-y-2 text-[#F3EFE6]">
                 <label className="block text-xs font-black text-[#E5C16C]">
-                  🔍 اختر القضية الأولية للغرفة:
+                  اختر القضية الأولية للغرفة:
                 </label>
                 <select
                   value={selectedDetectiveCaseId}
@@ -1107,7 +1107,7 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
               onClick={() => void handleCreateRoom()}
               className="w-full py-4 rounded-2xl bg-gradient-to-l from-orange-500 via-red-500 to-amber-500 disabled:opacity-60 text-white font-black text-base cursor-pointer shadow-md"
             >
-              {isBusy ? 'جاري فتح الغرفة والدخول...' : 'أنشئ الغرفة وخذ رمز الدعوة 🚀'}
+              {isBusy ? 'جاري فتح الغرفة والدخول...' : 'أنشئ الغرفة وخذ رمز الدعوة'}
             </button>
           </div>
         ) : (
@@ -1129,7 +1129,7 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
               onClick={() => void handleJoinRoom()}
               className="w-full py-4 rounded-2xl bg-gradient-to-l from-teal-500 to-emerald-500 disabled:opacity-60 text-white font-black text-base cursor-pointer shadow-md"
             >
-              {isBusy ? 'جاري الدخول للغرفة...' : 'ادخل الغرفة الآن ⚡'}
+              {isBusy ? 'جاري الدخول للغرفة...' : 'ادخل الغرفة الآن'}
             </button>
           </div>
         )}
@@ -1144,7 +1144,7 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
           {socketStatus === 'p2p'
             ? 'الوضع المباشر P2P جاهز'
             : socketStatus === 'connected'
-              ? 'الخادم الفوري متصل ⚡'
+              ? 'الخادم الفوري متصل'
               : 'اتصال الخادم جاهز'}
         </div>
       </div>

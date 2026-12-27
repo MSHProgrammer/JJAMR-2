@@ -169,7 +169,7 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
 
   useEffect(() => {
     if (activePhase === 'final_chance') {
-      triggerReaction('shocked', 'انكشف الجاسوس! 🕵️', 2800);
+      triggerReaction('shocked', 'انكشف الجاسوس!', 2800);
     } else if (activePhase === 'results') {
       SoundFX.playVictory();
       void confetti({ particleCount: 85, spread: 75, origin: { y: 0.6 } });
@@ -179,13 +179,13 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
         const iWon = (amISpy && activeWinner === 'spy') || (!amISpy && activeWinner === 'insiders');
         triggerReaction(
           iWon ? 'win' : 'lose',
-          iWon ? 'كسبنا السالفة! 🎉' : amISpy ? 'انكشفت 😅' : 'ضحك علينا! 😂',
+          iWon ? 'كسبنا السالفة!' : amISpy ? 'انكشفت' : 'ضحك علينا!',
           3400
         );
       } else {
         triggerReaction(
           activeWinner === 'insiders' ? 'win' : 'shocked',
-          activeWinner === 'insiders' ? 'تم القبض على الجاسوس! 🎉' : 'فلت الجاسوس! 🕵️',
+          activeWinner === 'insiders' ? 'تم القبض على الجاسوس!' : 'فلت الجاسوس!',
           3200
         );
       }
@@ -308,7 +308,7 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
       <div className="flex items-center justify-between rounded-3xl bg-white border border-amber-200 p-4 shadow-[0_8px_24px_rgba(255,107,0,0.08)]">
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#FFB703] to-[#FF6B00] flex items-center justify-center text-2xl shadow-sm">
-            🕵️
+           
           </div>
           <div>
             <h1 className="text-xl font-black text-[#24141D]">برا السالفة</h1>
@@ -402,7 +402,7 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
           )}
 
           <div className="p-4 rounded-2xl bg-[#FFF8EE] border border-amber-200 text-xs sm:text-sm font-bold text-[#5C4350]">
-            🗳️ بعد الدخول للعبة سيصوّت جميع اللاعبين خلال 10 ثوانٍ على موضوع السالفة مباشرة أمام الجميع!
+            بعد الدخول للعبة سيصوّت جميع اللاعبين خلال 10 ثوانٍ على موضوع السالفة مباشرة أمام الجميع!
           </div>
 
           <button
@@ -415,7 +415,7 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
             }}
             className="w-full py-4 rounded-2xl bg-gradient-to-l from-[#FF6B00] to-[#FFB703] hover:opacity-95 disabled:opacity-45 text-white font-black text-lg shadow-lg shadow-orange-500/20 cursor-pointer"
           >
-            دخول اللعبة والتصويت على السالفة 🕵️
+            دخول اللعبة والتصويت على السالفة
           </button>
         </div>
       )}
@@ -445,7 +445,7 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
             const maxVotes = Math.max(0, ...Object.values(votersByCat).map((arr) => arr.length));
             const catLabel = (cid: string) =>
               cid === 'random_all'
-                ? '🎲 عشوائي من جميع الأقسام'
+                ? 'عشوائي من جميع الأقسام'
                 : categories.find((c) => c.id === cid)?.name || cid;
 
             return (
@@ -460,7 +460,7 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
                           : 'bg-amber-50 border-[#FFB703] text-[#B45309]'
                       }`}
                     >
-                      <span>⏱️</span>
+                      <span></span>
                       <span>{catVoteSecondsLeft} ثانية متبقية</span>
                     </div>
                     <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-xl bg-[#FFF3DF] border border-[#FFB703] text-[#B45309] text-xs font-black">
@@ -485,7 +485,7 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
 
                   <h2 className="text-2xl sm:text-3xl font-black text-[#24141D]">
                     {isOnline ? (
-                      'صوّتوا لاختيار موضوع السالفة! 🗳️'
+                      'صوّتوا لاختيار موضوع السالفة!'
                     ) : (
                       <>
                         دور اختيار السالفة لـ:{' '}
@@ -501,7 +501,7 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
                 {/* Live Voter Ticker (Who voted for what with CharacterAvatar + Name) */}
                 <div className="rounded-2xl bg-[#FFF8EE] border border-amber-200 p-3.5 space-y-2">
                   <div className="flex items-center justify-between text-xs font-black text-[#5C4350]">
-                    <span>📊 البث المباشر للتصويت (صورة واسم كل لاعب)</span>
+                    <span>البث المباشر للتصويت (صورة واسم كل لاعب)</span>
                     <span className="text-[#D9480F]">{totalVoted}/{displayPlayers.length}</span>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -525,7 +525,7 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
                           />
                           <span className="font-black text-[#24141D]">{p.name}</span>
                           <span className="text-[11px] font-bold text-[#D9480F]">
-                            {votedCatId ? `➔ ${catLabel(votedCatId)}` : '· بانتظاره ⏳'}
+                            {votedCatId ? `➔ ${catLabel(votedCatId)}` : '· بانتظاره'}
                           </span>
                         </div>
                       );
@@ -558,10 +558,10 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
                     >
                       <div className="space-y-1.5 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
-                          <span className="font-black text-base text-[#24141D]">🎲 عشوائي من جميع الأقسام</span>
+                          <span className="font-black text-base text-[#24141D]">عشوائي من جميع الأقسام</span>
                           {isLeading && (
                             <span className="text-[10px] font-black px-2 py-0.5 rounded-lg bg-[#FF6B00] text-white">
-                              الأكثر تصويتاً 🔥
+                              الأكثر تصويتاً
                             </span>
                           )}
                         </div>
@@ -588,7 +588,7 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
                         )}
                       </div>
                       <span className="px-3 py-1 rounded-xl bg-white border border-amber-200 text-xs font-black text-[#FF6B00] shrink-0">
-                        {isMyChoice ? 'تصويتك ✅' : `${randomVoters.length} صوت`}
+                        {isMyChoice ? 'تصويتك' : `${randomVoters.length} صوت`}
                       </span>
                     </button>
                   );
@@ -633,7 +633,7 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
                           </div>
                           {isLeading && (
                             <span className="inline-block mt-1 text-[10px] font-black px-2 py-0.5 rounded-md bg-[#FF6B00] text-white">
-                              الأكثر تصويتاً 🔥
+                              الأكثر تصويتاً
                             </span>
                           )}
                           <p className="text-[11px] text-[#6B4F5E] font-readex mt-1">{cat.description}</p>
@@ -672,13 +672,13 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
                         }}
                         className="px-8 py-3.5 rounded-2xl bg-gradient-to-l from-[#FF6B00] to-[#FFB703] text-white font-black text-base shadow-lg shadow-orange-500/20 cursor-pointer"
                       >
-                        اعتماد الأعلى تصويتاً وبدء البطاقات الآن 🕵️
+                        اعتماد الأعلى تصويتاً وبدء البطاقات الآن
                       </button>
                     ) : (
                       <div className="px-5 py-3 rounded-2xl bg-[#FFF8EE] border border-amber-200 text-xs font-black text-[#5C4350]">
                         {myVote
                           ? 'تم تسجيل صوتك! يمكنك تغييره قبل انتهاء العداد أو اكتمال الأصوات...'
-                          : 'اضغط على القسم الذي تفضله للتصويت 👆'}
+                          : 'اضغط على القسم الذي تفضله للتصويت'}
                       </div>
                     )
                   ) : (
@@ -687,7 +687,7 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
                         onClick={() => startOfflineWithCategory('random_all')}
                         className="px-6 py-3 rounded-2xl bg-[#FFF8EE] hover:bg-amber-100 border border-amber-300 text-[#24141D] font-black text-xs cursor-pointer"
                       >
-                        🎲 اختيار عشوائي فوري وتخطي التصويت
+                        اختيار عشوائي فوري وتخطي التصويت
                       </button>
                       <button
                         onClick={() => setOfflinePhase('setup')}
@@ -709,12 +709,12 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
         <div className="rounded-3xl bg-white border border-amber-200 p-8 text-center space-y-6 shadow-[0_10px_28px_rgba(36,20,29,0.06)]">
           {isOnline && br ? (
             <>
-              <div className="text-4xl">🤫</div>
+              <div className="text-4xl"></div>
               <h2 className="text-2xl font-black text-[#24141D]">بطاقتك السرية</h2>
               {localPlayerId === br.spyId ? (
                 <div className="rounded-2xl bg-rose-50 border-2 border-[#E62E1B] p-6 space-y-2 max-w-md mx-auto">
                   <div className="text-xl font-black text-[#B91C1C]">
-                    أنت برا السالفة فقط! — ما عندك سالفة نهائياً 🤫
+                    أنت برا السالفة فقط! — ما عندك سالفة نهائياً
                   </div>
                   <p className="text-xs text-[#7F1D1D] font-readex">
                     التصنيف هو ({br.categoryName}). حاول تفهم الكلمة من أسئلتهم بدون ما ينتبهون!
@@ -735,7 +735,7 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
                   }}
                   className="px-8 py-3.5 rounded-2xl bg-[#FF6B00] hover:bg-[#e85d00] text-white font-black cursor-pointer"
                 >
-                  حفظت دوري ✅
+                  حفظت دوري
                 </button>
               ) : (
                 <p className="text-sm font-bold text-[#6B4F5E]">
@@ -768,7 +768,7 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
                   {offlinePlayers[revealIdx]?.id === spyId ? (
                     <div className="rounded-2xl bg-rose-50 border-2 border-[#E62E1B] p-6 space-y-2">
                       <div className="text-xl font-black text-[#B91C1C]">
-                        أنت برا السالفة فقط! — ما عندك سالفة نهائياً 🤫
+                        أنت برا السالفة فقط! — ما عندك سالفة نهائياً
                       </div>
                       <p className="text-xs text-[#7F1D1D] font-readex">
                         انتبه: التصنيف ({categoryName}) — لا تفضح نفسك!
@@ -832,7 +832,7 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
                 className="rounded-3xl bg-gradient-to-br from-[#FFF9EE] to-[#FFE8CC] border-2 border-[#FF6B00] p-6 shadow-[0_12px_26px_rgba(255,107,0,0.16)] space-y-2"
               >
                 <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-[#FFB703] to-[#FF6B00] text-white flex items-center justify-center text-3xl shadow-md">
-                  🗣️
+                 
                 </div>
                 <div className="text-xs font-black text-[#D9480F]">السائل</div>
                 <div className="text-2xl sm:text-3xl font-black text-[#24141D] truncate">
@@ -851,7 +851,7 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
                 }
                 className="mx-auto w-14 h-14 rounded-full bg-gradient-to-br from-[#FFB703] via-[#FF6B00] to-[#E62E1B] text-white flex items-center justify-center text-xl font-black shadow-lg border-4 border-white"
               >
-                ⚡
+               
               </motion.div>
 
               {/* Respondent Card */}
@@ -863,7 +863,7 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
                 className="rounded-3xl bg-gradient-to-br from-[#F0FDFA] to-[#CCFBF1] border-2 border-[#0D9488] p-6 shadow-[0_12px_26px_rgba(13,148,136,0.14)] space-y-2"
               >
                 <div className="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-[#14B8A6] to-[#0D9488] text-white flex items-center justify-center text-3xl shadow-md">
-                  🎯
+                 
                 </div>
                 <div className="text-xs font-black text-[#0F766E]">المسؤول (المجيب)</div>
                 <div className="text-2xl sm:text-3xl font-black text-[#24141D] truncate">
@@ -914,7 +914,7 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
                 className="px-8 py-3.5 rounded-2xl bg-gradient-to-l from-[#E62E1B] to-[#FF6B00] text-white font-black text-base inline-flex items-center gap-2 shadow-lg shadow-orange-500/20 cursor-pointer"
               >
                 <Vote className="w-5 h-5" />
-                <span>ابدأ التصويت السري 🗳️</span>
+                <span>ابدأ التصويت السري</span>
               </button>
             )}
           </div>
@@ -927,7 +927,7 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
           {isOnline && br ? (
             br.votesByVoter[localPlayerId || ''] ? (
               <div className="space-y-3 py-6">
-                <div className="text-4xl">🗳️</div>
+                <div className="text-4xl"></div>
                 <h3 className="text-xl font-black text-[#24141D]">تم تسجيل صوتك بسرية!</h3>
                 <p className="text-sm text-[#6B4F5E] font-bold">
                   بانتظار بقية المصوتين ({Object.keys(br.votesByVoter).length}/{displayPlayers.length})...
@@ -935,7 +935,7 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
               </div>
             ) : (
               <>
-                <h2 className="text-2xl font-black text-[#24141D]">من تعتقد أنه برا السالفة؟ 🕵️</h2>
+                <h2 className="text-2xl font-black text-[#24141D]">من تعتقد أنه برا السالفة؟</h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 max-w-lg mx-auto">
                   {displayPlayers
                     .filter((p) => p.id !== localPlayerId)
@@ -983,9 +983,9 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
       {/* PHASE 5: FINAL CHANCE (25s + 10 topic-related options) */}
       {activePhase === 'final_chance' && (
         <div className="rounded-3xl bg-white border-2 border-[#FFB703] p-6 sm:p-8 text-center space-y-6 shadow-[0_12px_32px_rgba(255,183,3,0.16)]">
-          <div className="text-lg font-black text-[#E62E1B] tabular-nums">⏱️ {finalTimer} ثانية</div>
+          <div className="text-lg font-black text-[#E62E1B] tabular-nums">{finalTimer} ثانية</div>
           <h2 className="text-2xl sm:text-3xl font-black text-[#24141D]">
-            انكشف الجاسوس ({activeSpyName})! — الفرصة الأخيرة لسرقة الفوز 🎯
+            انكشف الجاسوس ({activeSpyName})! — الفرصة الأخيرة لسرقة الفوز
           </h2>
           <p className="text-sm text-[#5C4350] font-readex">
             إذا خمّن {activeSpyName} السالفة الصحيحة من بين الخيارات الـ {activeOptions.length} المرتبطة بموضوع ({activeCatName}) سيفوز بالجولة!
@@ -1026,8 +1026,8 @@ export const BarrahSalfaEngine: React.FC<BarrahSalfaEngineProps> = ({
           <Trophy className="w-16 h-16 text-[#FFB703] mx-auto" />
           <h2 className="text-3xl font-black text-[#24141D]">
             {(isOnline && br ? br.winner : offlineWinner) === 'spy'
-              ? `فاز اللي برا السالفة (${activeSpyName})! 🕵️🔥`
-              : 'فاز أهل السالفة وكشفوا الجاسوس! 🎉'}
+              ? `فاز اللي برا السالفة (${activeSpyName})!`
+              : 'فاز أهل السالفة وكشفوا الجاسوس!'}
           </h2>
           <div className="max-w-md mx-auto rounded-2xl bg-[#FFF8EE] border border-amber-200 p-5 space-y-2 text-sm">
             <div>

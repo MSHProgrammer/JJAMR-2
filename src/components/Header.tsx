@@ -18,6 +18,7 @@ import {
   Tv,
   GraduationCap,
   Radio,
+  ShieldCheck,
 } from 'lucide-react';
 import { SoundFX } from '../utils/soundFx';
 import { JamrFlameLogo, FestiveGarlandStrip } from './FestiveDecor';
@@ -60,6 +61,10 @@ interface HeaderProps {
   onOpenReport: () => void;
   eduMode?: boolean;
   onRemoveEduMode?: () => void;
+  galaxyMode?: boolean;
+  onRemoveGalaxyMode?: () => void;
+  adminUnlocked?: boolean;
+  onOpenAdminPanel?: () => void;
   liveUnlocked?: boolean;
   onOpenJamrLive?: () => void;
 }
@@ -108,6 +113,10 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenReport,
   eduMode = false,
   onRemoveEduMode,
+  galaxyMode = false,
+  onRemoveGalaxyMode,
+  adminUnlocked = false,
+  onOpenAdminPanel,
   liveUnlocked = false,
   onOpenJamrLive,
 }) => {
@@ -125,7 +134,7 @@ export const Header: React.FC<HeaderProps> = ({
     const cleaned = draftName.trim().slice(0, 15);
     if (cleaned.length >= 1) {
       onUpdatePlayerName(cleaned);
-      triggerReaction('excited', `عاشت الأسامي يا ${cleaned}! ✨`, 2000);
+      triggerReaction('excited', `عاشت الأسامي يا ${cleaned}!`, 2000);
     } else {
       setDraftName(playerName);
     }
@@ -159,12 +168,12 @@ export const Header: React.FC<HeaderProps> = ({
                   title="أكواد سرية مفعلة"
                   className="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-amber-400 text-[#23140E]"
                 >
-                  ✨
+                  مفعّل
                 </span>
               )}
             </div>
             <span className="text-[11px] text-orange-600 font-extrabold whitespace-nowrap hidden sm:block">
-              ولّع جمعتكم 🔥
+              ولّع جمعتكم
             </span>
           </div>
         </button>
@@ -200,8 +209,8 @@ export const Header: React.FC<HeaderProps> = ({
           {isInMatch ? (
             <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs sm:text-sm font-black whitespace-nowrap shadow-sm">
               <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
-              <span className="hidden xs:inline">مباراة جارية 🔥</span>
-              <span className="xs:hidden">مباراة 🔥</span>
+              <span className="hidden xs:inline">مباراة جارية</span>
+              <span className="xs:hidden">مباراة</span>
             </div>
           ) : editingName ? (
             <div className="flex items-center gap-1.5 bg-white border-2 border-orange-400 rounded-full px-3 py-1 shadow-sm">
@@ -251,7 +260,7 @@ export const Header: React.FC<HeaderProps> = ({
               <div className="fixed inset-0 z-40" onClick={() => setShowAvatarMenu(false)} />
               <div className="absolute top-12 left-1/2 -translate-x-1/2 z-50 w-80 max-w-[92vw] rounded-2xl bg-white border-2 border-amber-300 shadow-2xl p-3.5 space-y-3">
                 <div className="flex items-center justify-between text-xs font-black text-[#23140E]">
-                  <span>اختر شخصيتك 🎨</span>
+                  <span>اختر شخصيتك</span>
                   <span className="text-orange-600">{avatarInfo.tagline}</span>
                 </div>
 
@@ -265,7 +274,7 @@ export const Header: React.FC<HeaderProps> = ({
                     className="w-full py-2 px-3 rounded-xl bg-gradient-to-l from-orange-500 to-amber-500 text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer shadow-xs"
                   >
                     <Camera className="w-4 h-4" />
-                    <span>إضافة صورة من الاستوديو (قص دائري) 📸</span>
+                    <span>إضافة صورة من الاستوديو (قص دائري)</span>
                   </button>
                 )}
 
@@ -277,7 +286,7 @@ export const Header: React.FC<HeaderProps> = ({
                       onClick={() => {
                         SoundFX.playTileSelect();
                         onUpdatePlayerAvatar(char.id);
-                        triggerReaction('excited', `${char.tagline}! 🔥`, 2000);
+                        triggerReaction('excited', `${char.tagline}!`, 2000);
                       }}
                       title={char.tagline}
                       className={`relative p-1 rounded-xl flex items-center justify-center cursor-pointer transition-all ${
@@ -387,6 +396,46 @@ export const Header: React.FC<HeaderProps> = ({
             <>
               <div className="fixed inset-0 z-40" onClick={() => setShowMoreMenu(false)} />
               <div className="absolute left-0 top-12 z-50 w-68 rounded-2xl bg-white border-2 border-amber-300 shadow-2xl p-2 space-y-1">
+                {adminUnlocked && onOpenAdminPanel && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      SoundFX.playClick();
+                      setShowMoreMenu(false);
+                      onOpenAdminPanel();
+                    }}
+                    className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-gradient-to-l from-[#1E1409] to-[#2C1B0D] border border-amber-400/70 text-amber-300 text-xs font-black cursor-pointer shadow-sm"
+                  >
+                    <span className="flex items-center gap-2">
+                      <ShieldCheck className="w-4 h-4 text-amber-400" />
+                      <span>لوحة مزايا الأدمن</span>
+                    </span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-400 text-[#140D05] font-black">
+                      ADMIN
+                    </span>
+                  </button>
+                )}
+
+                {galaxyMode && onRemoveGalaxyMode && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      SoundFX.playClick();
+                      setShowMoreMenu(false);
+                      onRemoveGalaxyMode();
+                    }}
+                    className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-gradient-to-l from-violet-700 via-fuchsia-600 to-cyan-600 text-white text-xs font-black cursor-pointer shadow-sm"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Sparkles className="w-4 h-4 text-cyan-200" />
+                      <span>إيقاف وضع المجرة (Galaxy)</span>
+                    </span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/20 text-white font-black">
+                      الرجوع
+                    </span>
+                  </button>
+                )}
+
                 {eduMode && onRemoveEduMode && (
                   <button
                     type="button"
@@ -419,7 +468,7 @@ export const Header: React.FC<HeaderProps> = ({
                   >
                     <span className="flex items-center gap-2">
                       <Radio className="w-4 h-4 text-[#FF0050]" />
-                      <span>جَمْر لايف (بث تيك توك) 🔴</span>
+                      <span>جَمْر لايف (بث تيك توك)</span>
                     </span>
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#FF0050] text-white font-black">
                       LIVE
@@ -441,10 +490,10 @@ export const Header: React.FC<HeaderProps> = ({
                     >
                       <span className="flex items-center gap-2">
                         <Crown className="w-4 h-4 text-amber-400" />
-                        <span>تخصيص الألوان والأنميشن ✨</span>
+                        <span>تخصيص الألوان والأنميشن</span>
                       </span>
                       <span className="text-[10px] px-2 py-0.5 rounded-full bg-amber-400 text-[#140D05] font-black">
-                        مفعّل ✅
+                        مفعّل
                       </span>
                     </button>
 
@@ -459,7 +508,7 @@ export const Header: React.FC<HeaderProps> = ({
                     >
                       <span className="flex items-center gap-2">
                         <Tv className="w-4 h-4 text-amber-600" />
-                        <span>العرض على التلفاز 📺</span>
+                        <span>العرض على التلفاز</span>
                       </span>
                     </button>
                   </>
@@ -536,7 +585,7 @@ export const Header: React.FC<HeaderProps> = ({
                   className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl hover:bg-[#FFF8EE] text-[#23140E] text-xs font-black cursor-pointer"
                 >
                   <KeyRound className="w-4 h-4 text-amber-600" />
-                  <span>أكواد سرية 🔐</span>
+                  <span>أكواد سرية</span>
                 </button>
 
                 <div className="border-t border-amber-100 my-1" />

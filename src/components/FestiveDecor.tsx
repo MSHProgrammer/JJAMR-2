@@ -132,10 +132,12 @@ export const FestiveHeroArtwork: React.FC = () => (
 
       {/* Festive Side Game Cards */}
       <rect x="28" y="84" width="66" height="86" rx="16" transform="rotate(-14 28 84)" fill="#FFFFFF" stroke="#FFB703" strokeWidth="3" />
-      <text x="55" y="135" fontSize="28" textAnchor="middle" transform="rotate(-14 55 135)">📺</text>
+      <rect x="44" y="108" width="34" height="24" rx="5" transform="rotate(-14 55 120)" fill="#FFF3DF" stroke="#FF8C1A" strokeWidth="2" />
+      <circle cx="61" cy="142" r="4" fill="#FFB703" />
 
       <rect x="266" y="72" width="66" height="86" rx="16" transform="rotate(14 266 72)" fill="#FFFFFF" stroke="#FF6B00" strokeWidth="3" />
-      <text x="293" y="128" fontSize="28" textAnchor="middle" transform="rotate(14 293 128)">🕵️</text>
+      <circle cx="299" cy="108" r="14" fill="#FFF3DF" stroke="#FF6B00" strokeWidth="2.5" />
+      <line x1="309" y1="118" x2="319" y2="128" stroke="#E62E1B" strokeWidth="3" strokeLinecap="round" />
 
       {/* Celebratory Confetti Sparks */}
       <motion.g
@@ -204,13 +206,13 @@ export const FestiveHeroArtwork: React.FC = () => (
         — ولّع جمعتكم —
       </text>
 
-      {/* Bottom Three Gaming Icons (👥 | 🎮 | 🃏) */}
-      <g fill="#E62E1B" fontSize="13" textAnchor="middle">
-        <text x="150" y="216">👥</text>
+      {/* Bottom Decorative Spark Dots */}
+      <g fill="#E62E1B">
+        <circle cx="150" cy="212" r="3" fill="#FFB703" />
         <line x1="164" y1="206" x2="164" y2="217" stroke="#FF6B00" strokeOpacity="0.45" strokeWidth="1.2" />
-        <text x="180" y="216">🎮</text>
+        <circle cx="180" cy="212" r="3.5" fill="#FF6B00" />
         <line x1="196" y1="206" x2="196" y2="217" stroke="#FF6B00" strokeOpacity="0.45" strokeWidth="1.2" />
-        <text x="210" y="216">🃏</text>
+        <circle cx="210" cy="212" r="3" fill="#E62E1B" />
       </g>
     </motion.svg>
   </div>

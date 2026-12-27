@@ -14,7 +14,7 @@ interface PlusBadgeProps {
 export const PlusCrownBadge: React.FC<PlusBadgeProps> = ({ compact = false, className = '' }) => {
   return (
     <span
-      title="مشترك جَمْر بلس 👑"
+      title="مشترك جَمْر بلس"
       className={`inline-flex items-center gap-1 rounded-full bg-gradient-to-l from-[#1C140A] via-[#0F0B07] to-[#1D1508] border border-amber-400/70 shadow-[0_0_12px_rgba(251,191,36,0.42)] select-none shrink-0 ${
         compact ? 'px-1.5 py-0.5' : 'px-2 py-0.5'
       } ${className}`}

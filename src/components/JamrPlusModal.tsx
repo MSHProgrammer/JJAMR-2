@@ -230,7 +230,7 @@ export const JamrPlusModal: React.FC<JamrPlusModalProps> = ({
       onUpdatePlus(saved);
       SoundFX.playWin();
       confetti({ particleCount: 110, spread: 80, origin: { y: 0.6 } });
-      setPaySuccess(res.data.message || 'تم تفعيل جَمْر بلس لمدة سنة كاملة بنجاح! 👑');
+      setPaySuccess(res.data.message || 'تم تفعيل جَمْر بلس لمدة سنة كاملة بنجاح!');
       setSectionTab('themes');
       return;
     }
@@ -250,7 +250,7 @@ export const JamrPlusModal: React.FC<JamrPlusModalProps> = ({
     onUpdatePlus(localPlus);
     SoundFX.playWin();
     confetti({ particleCount: 110, spread: 80, origin: { y: 0.6 } });
-    setPaySuccess('تم تفعيل جَمْر بلس بنجاح لمدة سنة كاملة (٢ ريال)! 👑');
+    setPaySuccess('تم تفعيل جَمْر بلس بنجاح لمدة سنة كاملة (٢ ريال)!');
     setSectionTab('themes');
   };
 
@@ -309,7 +309,7 @@ export const JamrPlusModal: React.FC<JamrPlusModalProps> = ({
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-lg sm:text-xl font-black text-amber-300">
-                  {active ? 'استوديو التخصيص والمزايا الخاصة ✨' : 'المزايا الخاصة 🔥'}
+                  {active ? 'استوديو التخصيص والمزايا الخاصة' : 'المزايا الخاصة'}
                 </h2>
               </div>
               <p className="text-[11px] text-amber-200/80">
@@ -330,11 +330,11 @@ export const JamrPlusModal: React.FC<JamrPlusModalProps> = ({
         {/* Navigation Tabs */}
         <div className={`grid grid-cols-2 ${CHARACTERS_ENABLED ? (active ? 'sm:grid-cols-4' : 'sm:grid-cols-5') : (active ? 'sm:grid-cols-2' : 'sm:grid-cols-3')} gap-1.5 p-2.5 bg-[#FFF8EE] border-b border-amber-200`}>
           {[
-            ...(!active ? [{ id: 'overview', label: 'تفعيل الحساب 💳' }] : []),
-            { id: 'themes', label: '10 حزم ألوان + الموقع 🎨' },
-            ...(CHARACTERS_ENABLED ? [{ id: 'avatars', label: '50 شخصية + الاستوديو 🧑‍🎨' }] : []),
-            ...(CHARACTERS_ENABLED ? [{ id: 'animations', label: '50 أنميشن للشخصيات 💃' }] : []),
-            { id: 'glow_perks', label: 'التوهج + المزايا + TV ✨' },
+            ...(!active ? [{ id: 'overview', label: 'تفعيل الحساب' }] : []),
+            { id: 'themes', label: '10 حزم ألوان + الموقع' },
+            ...(CHARACTERS_ENABLED ? [{ id: 'avatars', label: '50 شخصية + الاستوديو' }] : []),
+            ...(CHARACTERS_ENABLED ? [{ id: 'animations', label: '50 أنميشن للشخصيات' }] : []),
+            { id: 'glow_perks', label: 'التوهج + المزايا + TV' },
           ].map((t) => (
             <button
               key={t.id}
@@ -369,7 +369,7 @@ export const JamrPlusModal: React.FC<JamrPlusModalProps> = ({
               {active ? (
                 <div className="p-4 rounded-3xl bg-[#1A1124] border-2 border-amber-400 shadow-[0_0_32px_rgba(251,191,36,0.4)] flex flex-col items-center gap-2">
                   <JamrFlameLogo size={108} />
-                  <span className="text-[11px] font-black text-amber-300">تم الترقية بنجاح — شعار جَمْر الأصلي 🔥</span>
+                  <span className="text-[11px] font-black text-amber-300">تم الترقية بنجاح — شعار جَمْر الأصلي</span>
                 </div>
               ) : (
                 <img
@@ -390,7 +390,7 @@ export const JamrPlusModal: React.FC<JamrPlusModalProps> = ({
                 />
                 {active && (
                   <span className="text-[11px] font-black bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 px-3 py-0.5 rounded-full">
-                    نشط لمدة سنة كاملة ✅
+                    نشط لمدة سنة كاملة
                   </span>
                 )}
               </div>
@@ -405,10 +405,10 @@ export const JamrPlusModal: React.FC<JamrPlusModalProps> = ({
 
               <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 pt-1">
                 <span className="px-3 py-1 rounded-xl bg-amber-400/15 border border-amber-400/40 text-amber-300 text-[11px] font-black">
-                  {CHARACTERS_ENABLED ? '✨ 50 شخصية + 50 أنميشن + 10 ثيمات' : '✨ 10 حزم ألوان + توهج وبث TV'}
+                  {CHARACTERS_ENABLED ? '50 شخصية + 50 أنميشن + 10 ثيمات' : '10 حزم ألوان + توهج وبث TV'}
                 </span>
                 <span className="px-3 py-1 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-[11px] font-black">
-                  🎮 جميع الألعاب مجانية للجميع دائماً
+                  جميع الألعاب مجانية للجميع دائماً
                 </span>
               </div>
             </div>
@@ -423,7 +423,7 @@ export const JamrPlusModal: React.FC<JamrPlusModalProps> = ({
                     <div className="flex items-center gap-2.5">
                       <CheckCircle2 className="w-6 h-6 text-emerald-600" />
                       <div>
-                        <h3 className="text-base font-black text-emerald-950">اشتراك جَمْر بلس نشط ✅</h3>
+                        <h3 className="text-base font-black text-emerald-950">اشتراك جَمْر بلس نشط</h3>
                         <p className="text-xs text-emerald-800">
                           ينتهي الاشتراك بتاريخ:{' '}
                           <span className="font-black">{formatPlusExpiryDate(plusStatus.expiresAt) || 'بعد 365 يوماً'}</span>{' '}
@@ -440,7 +440,7 @@ export const JamrPlusModal: React.FC<JamrPlusModalProps> = ({
                       className="px-4 py-2.5 rounded-xl bg-[#140D05] text-amber-300 border border-amber-400/60 text-xs font-black inline-flex items-center gap-2 cursor-pointer shadow"
                     >
                       <Tv className="w-4 h-4" />
-                      <span>فتح شاشة التلفاز والبث 📺</span>
+                      <span>فتح شاشة التلفاز والبث</span>
                     </button>
                   </div>
                 </div>
@@ -455,7 +455,7 @@ export const JamrPlusModal: React.FC<JamrPlusModalProps> = ({
                       {accountSession && (
                         <span className="text-[11px] font-black text-emerald-700 inline-flex items-center gap-1">
                           <UserCheck className="w-4 h-4" />
-                          <span>مسجّل ✅</span>
+                          <span>مسجّل</span>
                         </span>
                       )}
                     </div>
@@ -779,7 +779,7 @@ export const JamrPlusModal: React.FC<JamrPlusModalProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-[#FFF8EE] border-2 border-amber-200 p-4">
                 <div>
                   <h3 className="text-sm sm:text-base font-black text-[#23140E]">
-                    50 شخصية حصرية جديدة + رفع صورة من الاستوديو 📸
+                    50 شخصية حصرية جديدة + رفع صورة من الاستوديو
                   </h3>
                   <p className="text-xs text-[#5A3E32]">
                     25 شخصية شبابية + 25 شخصية بناتية بنفس أسلوب جَمْر المميز، بالإضافة لقص صورتك الشخصية بشكل دائري!
@@ -795,7 +795,7 @@ export const JamrPlusModal: React.FC<JamrPlusModalProps> = ({
                   className="px-4 py-2.5 rounded-xl bg-gradient-to-l from-orange-500 to-amber-500 text-white text-xs font-black inline-flex items-center gap-1.5 shadow cursor-pointer disabled:opacity-45"
                 >
                   <Camera className="w-4 h-4" />
-                  <span>{active ? 'إضافة صورة من الاستوديو (قص دائري)' : 'مغلق — خاص بجَمْر بلس 🔒'}</span>
+                  <span>{active ? 'إضافة صورة من الاستوديو (قص دائري)' : 'مغلق — خاص بجَمْر بلس'}</span>
                 </button>
               </div>
 
@@ -826,7 +826,7 @@ export const JamrPlusModal: React.FC<JamrPlusModalProps> = ({
                       />
                       {!active && (
                         <span className="absolute top-1 left-1 w-4 h-4 rounded-full bg-black/70 text-amber-300 flex items-center justify-center text-[9px]">
-                          🔒
+                         
                         </span>
                       )}
                     </button>
@@ -841,7 +841,7 @@ export const JamrPlusModal: React.FC<JamrPlusModalProps> = ({
             <div className="space-y-5">
               {!active && (
                 <div className="rounded-2xl bg-amber-50 border border-amber-300 p-3.5 text-xs font-bold text-amber-950 flex flex-wrap items-center justify-between gap-2">
-                  <span>🔒 فعّل اشتراك جَمْر بلس (٢ ريال/سنة) لتطبيق أي من الـ 50 أنميشن على شخصياتك في كل الغرف!</span>
+                  <span>فعّل اشتراك جَمْر بلس (٢ ريال/سنة) لتطبيق أي من الـ 50 أنميشن على شخصياتك في كل الغرف!</span>
                   <button
                     type="button"
                     onClick={() => setSectionTab('overview')}
@@ -893,7 +893,7 @@ export const JamrPlusModal: React.FC<JamrPlusModalProps> = ({
                         }}
                         className="px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-amber-400/40 text-xs font-black text-amber-200 cursor-pointer"
                       >
-                        جرّب على شخصية أخرى 🎲
+                        جرّب على شخصية أخرى
                       </button>
                       {active && plusStatus.avatarAnimation && plusStatus.avatarAnimation !== 'none' && (
                         <button
@@ -958,7 +958,7 @@ export const JamrPlusModal: React.FC<JamrPlusModalProps> = ({
                         #{anim.index}
                       </span>
                       {!active && (
-                        <span className="absolute top-1.5 left-1.5 text-[10px]">🔒</span>
+                        <span className="absolute top-1.5 left-1.5 text-[10px]"></span>
                       )}
                       <CharacterAvatar
                         avatarId={previewCharId || playerAvatar}
@@ -987,7 +987,7 @@ export const JamrPlusModal: React.FC<JamrPlusModalProps> = ({
                   <div>
                     <h3 className="text-base font-black text-amber-300 flex items-center gap-2">
                       <Sparkles className="w-5 h-5" />
-                      <span>تخصيص التوهج والهالة حول اسمك وصورتك ✨</span>
+                      <span>تخصيص التوهج والهالة حول اسمك وصورتك</span>
                     </h3>
                     <p className="text-xs text-amber-100/75">
                       اجعل اسمك وأفاتارك يتألقان بتوهج بلس مخصص يراه جميع اللاعبين داخل الغرف!
@@ -1083,7 +1083,7 @@ export const JamrPlusModal: React.FC<JamrPlusModalProps> = ({
                 <div className="flex items-center gap-3">
                   <Tv className="w-7 h-7 text-amber-400 shrink-0" />
                   <div>
-                    <div className="text-sm font-black text-amber-300">خيار العرض على شاشة التلفاز 📺</div>
+                    <div className="text-sm font-black text-amber-300">خيار العرض على شاشة التلفاز</div>
                     <div className="text-xs text-amber-100/80">
                       افتح الموقع من التلفاز وامسح الباركود الفخم أو سجل حسابك واضغط «بث» لعرض الألعاب مباشرة!
                     </div>
@@ -1097,7 +1097,7 @@ export const JamrPlusModal: React.FC<JamrPlusModalProps> = ({
                   }}
                   className="px-4 py-2.5 rounded-xl bg-gradient-to-l from-amber-400 to-orange-500 text-[#140D05] text-xs font-black cursor-pointer shadow"
                 >
-                  فتح وضع الشاشة الآن 📺
+                  فتح وضع الشاشة الآن
                 </button>
               </div>
 

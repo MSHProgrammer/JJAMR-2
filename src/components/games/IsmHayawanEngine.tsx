@@ -43,11 +43,11 @@ interface IsmHayawanEngineProps {
 }
 
 const FIELDS: Array<{ key: IsmFieldKey; label: string; emoji: string; placeholder: string }> = [
-  { key: 'name', label: 'اسم', emoji: '👤', placeholder: 'اسم إنسان...' },
-  { key: 'animal', label: 'حيوان', emoji: '🦁', placeholder: 'حيوان أو طائر...' },
-  { key: 'plant', label: 'نبات', emoji: '🌿', placeholder: 'نبات أو فاكهة...' },
-  { key: 'object', label: 'جماد', emoji: '🪑', placeholder: 'شيء جامد...' },
-  { key: 'country', label: 'بلاد', emoji: '🌍', placeholder: 'دولة أو مدينة...' },
+  { key: 'name', label: 'اسم', emoji: '', placeholder: 'اسم إنسان...' },
+  { key: 'animal', label: 'حيوان', emoji: '', placeholder: 'حيوان أو طائر...' },
+  { key: 'plant', label: 'نبات', emoji: '', placeholder: 'نبات أو فاكهة...' },
+  { key: 'object', label: 'جماد', emoji: '', placeholder: 'شيء جامد...' },
+  { key: 'country', label: 'بلاد', emoji: '', placeholder: 'دولة أو مدينة...' },
 ];
 
 const EMPTY_ANSWERS: IsmPlayerAnswers = {
@@ -59,11 +59,11 @@ const EMPTY_ANSWERS: IsmPlayerAnswers = {
 };
 
 const SOURCE_BADGE: Record<IsmFieldEvaluation['source'], { label: string; cls: string }> = {
-  gemini_ai: { label: '🤖 ذكاء اصطناعي موثّق', cls: 'bg-violet-100 text-violet-900 border-violet-300' },
-  saudi: { label: '🇸🇦 لهجة سعودية', cls: 'bg-emerald-100 text-emerald-900 border-emerald-300' },
-  fusha: { label: '📖 فهرس عربي', cls: 'bg-sky-100 text-sky-900 border-sky-300' },
-  manual: { label: '⚖️ تقييم يدوي', cls: 'bg-amber-100 text-amber-900 border-amber-300' },
-  rejected: { label: '❌ غير مقبولة', cls: 'bg-rose-100 text-rose-900 border-rose-300' },
+  gemini_ai: { label: 'ذكاء اصطناعي موثّق', cls: 'bg-violet-100 text-violet-900 border-violet-300' },
+  saudi: { label: 'لهجة سعودية', cls: 'bg-emerald-100 text-emerald-900 border-emerald-300' },
+  fusha: { label: 'فهرس عربي', cls: 'bg-sky-100 text-sky-900 border-sky-300' },
+  manual: { label: 'تقييم يدوي', cls: 'bg-amber-100 text-amber-900 border-amber-300' },
+  rejected: { label: 'غير مقبولة', cls: 'bg-rose-100 text-rose-900 border-rose-300' },
 };
 
 export const IsmHayawanEngine: React.FC<IsmHayawanEngineProps> = ({
@@ -233,14 +233,14 @@ export const IsmHayawanEngine: React.FC<IsmHayawanEngineProps> = ({
       if (isOnline && localPlayerId) {
         const myRound = roundTotalsMap[localPlayerId] || 0;
         if (myRound >= 35) {
-          triggerReaction('win', `جولة نار! +${myRound} 🔥`, 2800);
+          triggerReaction('win', `جولة نار! +${myRound}`, 2800);
         } else if (myRound <= 10) {
-          triggerReaction('lose', 'شد حيلك الجاية! 😅', 2400);
+          triggerReaction('lose', 'شد حيلك الجاية!', 2400);
         } else {
-          triggerReaction('excited', `+${myRound} نقطة! 👏`, 2200);
+          triggerReaction('excited', `+${myRound} نقطة!`, 2200);
         }
       } else {
-        triggerReaction('excited', 'نتائج الجولة! 📊', 2200);
+        triggerReaction('excited', 'نتائج الجولة!', 2200);
       }
     } else if (phase === 'game_over') {
       SoundFX.playVictory();
@@ -248,9 +248,9 @@ export const IsmHayawanEngine: React.FC<IsmHayawanEngineProps> = ({
       const sorted = [...displayPlayers].sort((a, b) => b.score - a.score);
       const myRank = isOnline && localPlayerId ? sorted.findIndex((p) => p.id === localPlayerId) : 0;
       if (isOnline && localPlayerId && myRank > Math.max(0, Math.floor(sorted.length / 2))) {
-        triggerReaction('lose', `المركز #${myRank + 1} معوّضة! 😅`, 3400);
+        triggerReaction('lose', `المركز #${myRank + 1} معوّضة!`, 3400);
       } else {
-        triggerReaction('win', 'أبطال الحروف! 🏆', 3400);
+        triggerReaction('win', 'أبطال الحروف!', 3400);
       }
     }
   }, [phase, activeRoundNum]);
@@ -258,7 +258,7 @@ export const IsmHayawanEngine: React.FC<IsmHayawanEngineProps> = ({
   const handleSpinWheel = () => {
     if (isSpinning) return;
     SoundFX.playTileSelect();
-    triggerReaction('excited', 'يدور الحرف! 🎡', 1800);
+    triggerReaction('excited', 'يدور الحرف!', 1800);
     setIsSpinning(true);
     let ticks = 0;
     const finalLetter = pickUnusedArabicLetter(isOnline && ism ? ism.usedLetters : usedLetters);
@@ -271,7 +271,7 @@ export const IsmHayawanEngine: React.FC<IsmHayawanEngineProps> = ({
         setSpinPreviewLetter(finalLetter);
         setIsSpinning(false);
         SoundFX.playCorrect();
-        triggerReaction('picking_game', `حرف (${finalLetter})! ✍️`, 2000);
+        triggerReaction('picking_game', `حرف (${finalLetter})!`, 2000);
         if (isOnline) {
           onSendAction?.({ type: 'ism_hayawan_set_letter', letter: finalLetter });
         } else {
@@ -394,13 +394,13 @@ export const IsmHayawanEngine: React.FC<IsmHayawanEngineProps> = ({
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl bg-white border border-amber-200 p-4 shadow-[0_8px_24px_rgba(255,107,0,0.08)]">
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#FFB703] to-[#FF6B00] flex items-center justify-center text-2xl shadow-sm">
-            🔤
+           
           </div>
           <div>
             <h1 className="text-xl font-black text-[#24141D]">اسم حيوان نبات جماد بلاد</h1>
             <p className="text-xs text-[#D9480F] font-bold tabular-nums">
               الجولة {activeRoundNum} من {totalRoundsCount} · {displayPlayers.length} لاعب
-              {isJudgeMode ? ' · وضع الحكم مفعّل ⚖️' : ''}
+              {isJudgeMode ? ' · وضع الحكم مفعّل' : ''}
             </p>
           </div>
         </div>
@@ -458,12 +458,12 @@ export const IsmHayawanEngine: React.FC<IsmHayawanEngineProps> = ({
                   <span>بكون حكم! — تحكيم مباشر للجولات</span>
                 </div>
                 <span className="text-xs font-black">
-                  {offlineIsJudge ? 'مفعّل ✅' : 'معطّل'}
+                  {offlineIsJudge ? 'مفعّل' : 'معطّل'}
                 </span>
               </button>
 
               <div className="rounded-2xl bg-[#FFF8EE] border border-amber-200 p-4 text-xs font-bold text-[#5C4350] space-y-1 leading-relaxed">
-                <div className="font-black text-[#D9480F]">⚡ تصحيح ذكي وتطابق الحروف المتقاربة:</div>
+                <div className="font-black text-[#D9480F]">تصحيح ذكي وتطابق الحروف المتقاربة:</div>
                 <div>• تُعامل هذه الحروف كحرف واحد تلقائياً: (ا / أ / إ / آ) و (ج / غ) و (ظ / ض).</div>
                 <div>• حتى 7 لاعبين: عرض قسم قسم وشخص شخص لضحك ومراجعة أدق.</div>
                 <div>• فوق 7 لاعبين: الفهرس السعودي والعربي والذكاء الاصطناعي.</div>
@@ -539,7 +539,7 @@ export const IsmHayawanEngine: React.FC<IsmHayawanEngineProps> = ({
             }}
             className="w-full py-4 rounded-2xl bg-gradient-to-l from-[#FF6B00] to-[#FFB703] hover:opacity-95 text-white font-black text-lg shadow-lg shadow-orange-500/20 cursor-pointer"
           >
-            ابدأ التحدي وعجلة الحروف 🎡
+            ابدأ التحدي وعجلة الحروف
           </button>
         </div>
       )}
@@ -562,7 +562,7 @@ export const IsmHayawanEngine: React.FC<IsmHayawanEngineProps> = ({
               onClick={handleSpinWheel}
               className="px-10 py-4 rounded-2xl bg-gradient-to-l from-[#FFB703] to-[#FF6B00] text-white font-black text-lg shadow-lg shadow-orange-500/25 cursor-pointer disabled:opacity-60"
             >
-              {isSpinning ? 'جاري السحب...' : 'أدر عجلة الحروف 🎡'}
+              {isSpinning ? 'جاري السحب...' : 'أدر عجلة الحروف'}
             </button>
           ) : (
             <p className="text-sm text-[#6B4F5E] font-bold">بانتظار المضيف لتدوير عجلة الحروف...</p>
@@ -620,7 +620,7 @@ export const IsmHayawanEngine: React.FC<IsmHayawanEngineProps> = ({
                   }`}
                 >
                   <OctagonAlert className="w-6 h-6" />
-                  <span>🛑 ستوب!</span>
+                  <span>ستوب!</span>
                 </button>
                 <span
                   className={`text-xs font-black tabular-nums ${
@@ -628,7 +628,7 @@ export const IsmHayawanEngine: React.FC<IsmHayawanEngineProps> = ({
                   }`}
                 >
                   {allFieldsFilled
-                    ? 'اكتملت الخانات (5 / 5) — جاهز للستوب ✅'
+                    ? 'اكتملت الخانات (5 / 5) — جاهز للستوب'
                     : `اكمل الخانات أولاً (${filledFieldsCount} / 5 خانات مكتملة)`}
                 </span>
               </div>
@@ -638,7 +638,7 @@ export const IsmHayawanEngine: React.FC<IsmHayawanEngineProps> = ({
           {isLocalJudge ? (
             <div className="py-10 text-center space-y-3 rounded-2xl bg-[#FFF8EE] border border-amber-200">
               <Gavel className="w-12 h-12 text-[#FF6B00] mx-auto" />
-              <h3 className="text-xl font-black text-[#24141D]">أنت حكم هذه الجولة ⚖️</h3>
+              <h3 className="text-xl font-black text-[#24141D]">أنت حكم هذه الجولة</h3>
               <p className="text-sm text-[#6B4F5E] font-readex">
                 بانتظار اللاعبين لتعبئة الخانات والضغط على ستوب لفتح لوحة التحكيم المباشرة...
               </p>
@@ -679,7 +679,7 @@ export const IsmHayawanEngine: React.FC<IsmHayawanEngineProps> = ({
         <div className="space-y-5">
           {isOnline && ism?.stoppedByPlayerName && (
             <div className="rounded-2xl bg-rose-50 border border-[#E62E1B]/40 px-4 py-3 text-sm font-black text-[#B91C1C] text-center">
-              🛑 أوقف الجولة اللاعب: {ism.stoppedByPlayerName} — الحرف: ({activeLetter})
+              أوقف الجولة اللاعب: {ism.stoppedByPlayerName} — الحرف: ({activeLetter})
             </div>
           )}
 
@@ -750,7 +750,7 @@ export const IsmHayawanEngine: React.FC<IsmHayawanEngineProps> = ({
             <div className="rounded-2xl bg-[#FFF3DF] border border-[#FFB703] p-4 space-y-3">
               <div className="flex items-center gap-2 text-[#9A3412] font-black text-sm">
                 <Gavel className="w-5 h-5 text-[#FF6B00]" />
-                <span>لوحة تحكم الحكم المباشرة ⚖️</span>
+                <span>لوحة تحكم الحكم المباشرة</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                 {displayPlayers.map((p) => (
@@ -802,7 +802,7 @@ export const IsmHayawanEngine: React.FC<IsmHayawanEngineProps> = ({
           {/* Disputes Queue (Online) */}
           {isOnline && ism && ism.disputes.filter((d) => d.status === 'pending').length > 0 && (
             <div className="rounded-2xl bg-orange-50 border border-orange-300 p-4 space-y-2.5">
-              <div className="text-sm font-black text-[#D9480F]">✋ اعتراضات بانتظار التحكيم:</div>
+              <div className="text-sm font-black text-[#D9480F]">اعتراضات بانتظار التحكيم:</div>
               {ism.disputes
                 .filter((d) => d.status === 'pending')
                 .map((d) => {
@@ -991,7 +991,7 @@ export const IsmHayawanEngine: React.FC<IsmHayawanEngineProps> = ({
                               ? 'اللاعب التالي'
                               : scoringStepIdx + 1 < FIELDS.length
                                 ? `القسم التالي (${FIELDS[scoringStepIdx + 1].label})`
-                                : 'عرض ملخص الجولة 🏆'}
+                                : 'عرض ملخص الجولة'}
                           </span>
                           <ChevronLeft className="w-4 h-4" />
                         </button>
@@ -1101,7 +1101,7 @@ export const IsmHayawanEngine: React.FC<IsmHayawanEngineProps> = ({
                       <span>
                         {scoringStepIdx + 1 < FIELDS.length
                           ? `القسم التالي: ${FIELDS[scoringStepIdx + 1].label} ${FIELDS[scoringStepIdx + 1].emoji}`
-                          : 'ملخص الجولة والترتيب 🏆'}
+                          : 'ملخص الجولة والترتيب'}
                       </span>
                       <ChevronLeft className="w-4 h-4" />
                     </button>
@@ -1113,7 +1113,7 @@ export const IsmHayawanEngine: React.FC<IsmHayawanEngineProps> = ({
             /* FINAL STEP OF SCORING: ROUND SUMMARY TABLE */
             <div className="rounded-3xl bg-white border-2 border-[#0D9488] p-5 sm:p-6 space-y-5 shadow-[0_10px_28px_rgba(13,148,136,0.1)]">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-xl font-black text-[#24141D]">🏆 ملخص الجولة {activeRoundNum} والترتيب العام</h3>
+                <h3 className="text-xl font-black text-[#24141D]">ملخص الجولة {activeRoundNum} والترتيب العام</h3>
                 <button
                   onClick={() => setScoringStepIdx(FIELDS.length - 1)}
                   className="px-3.5 py-2 rounded-xl bg-[#FFF8EE] border border-amber-300 text-xs font-black cursor-pointer"
@@ -1191,7 +1191,7 @@ export const IsmHayawanEngine: React.FC<IsmHayawanEngineProps> = ({
                   >
                     <Plus className="w-5 h-5" />
                     <span>
-                      {activeRoundNum >= totalRoundsCount ? 'عرض النتائج النهائية 🏆' : 'الجولة التالية ➔'}
+                      {activeRoundNum >= totalRoundsCount ? 'عرض النتائج النهائية' : 'الجولة التالية ➔'}
                     </span>
                   </button>
                 </div>
@@ -1205,7 +1205,7 @@ export const IsmHayawanEngine: React.FC<IsmHayawanEngineProps> = ({
       {phase === 'game_over' && (
         <div className="rounded-3xl bg-white border-2 border-[#FFB703] p-8 text-center space-y-6 shadow-[0_12px_32px_rgba(255,183,3,0.16)]">
           <Trophy className="w-16 h-16 text-[#FFB703] mx-auto" />
-          <h2 className="text-3xl font-black text-[#24141D]">انتهت المنافسة! الترتيب النهائي 🏆</h2>
+          <h2 className="text-3xl font-black text-[#24141D]">انتهت المنافسة! الترتيب النهائي</h2>
 
           <div className="max-w-lg mx-auto space-y-3">
             {[...displayPlayers]

@@ -332,7 +332,7 @@ export const DetectiveAccusationAndReveal: React.FC<DetectiveAccusationAndReveal
                       : 'bg-[#1A181F] border-white/10 text-[#9FA3AE]'
                   }`}
                 >
-                  {done ? '✓ ' : '⏳ '}
+                  {done ? '✓ ' : ''}
                   {p.name}
                 </span>
               );

@@ -130,7 +130,7 @@ export const OfflineGameRunner: React.FC<OfflineGameRunnerProps> = ({
             </div>
             {game.specialMechanic && (
               <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 text-xs font-bold text-amber-900">
-                ✨ {game.specialMechanic}
+                {game.specialMechanic}
               </div>
             )}
           </div>

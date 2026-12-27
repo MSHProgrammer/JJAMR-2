@@ -28,14 +28,17 @@ import { AvatarCropperModal } from './components/AvatarCropperModal';
 import { SecretCodesModal, ActiveCheatEntry, loadActiveCheats } from './components/SecretCodesModal';
 import { FriendsAndNotificationsModal } from './components/FriendsAndNotificationsModal';
 import { JamrLiveStudio } from './components/JamrLiveStudio';
+import { AdminPerksModal } from './components/AdminPerksModal';
 import { CharacterReactionProvider } from './context/CharacterReactionContext';
 import {
   applyThemeConfig,
   DEFAULT_THEME,
   loadEduMode,
+  loadGalaxyMode,
   loadLiveModeUnlocked,
   loadThemeConfig,
   saveEduMode,
+  saveGalaxyMode,
   saveLiveModeUnlocked,
 } from './utils/themeManager';
 import {
@@ -138,28 +141,47 @@ export default function App() {
   const [friendsModalTab, setFriendsModalTab] = useState<'friends' | 'notifications' | null>(null);
   const [maintenanceGame, setMaintenanceGame] = useState<GameConfig | null>(null);
   const [eduMode, setEduMode] = useState<boolean>(() => loadEduMode());
+  const [galaxyMode, setGalaxyMode] = useState<boolean>(() => loadGalaxyMode());
   const [liveUnlocked, setLiveUnlocked] = useState<boolean>(() => loadLiveModeUnlocked());
+  const [adminUnlocked, setAdminUnlocked] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('jamr_admin_unlocked_v1') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [adminToken, setAdminToken] = useState<string | null>(() => {
+    try {
+      return window.localStorage.getItem('jamr_admin_token_v1');
+    } catch {
+      return null;
+    }
+  });
+  const [showAdminModal, setShowAdminModal] = useState(false);
 
   const hasPlus = isPlusActive(plusStatus);
   const visibleGames = eduMode ? [] : games;
 
-  // Apply custom CSS colors, Educational Green Mode, or Obsidian-Black Jamr Live theme
+  // Apply custom CSS colors, Cosmic Galaxy Mode, Educational Green Mode, or Obsidian-Black Jamr Live theme
   useEffect(() => {
     if (view.kind === 'live') {
       document.documentElement.setAttribute('data-jamr-live', 'true');
       document.documentElement.removeAttribute('data-jamr-edu');
+      document.documentElement.removeAttribute('data-jamr-galaxy');
       document.documentElement.removeAttribute('data-jamr-themed');
       return;
     }
     document.documentElement.removeAttribute('data-jamr-live');
-    if (eduMode) {
-      applyThemeConfig(DEFAULT_THEME, true);
+    if (galaxyMode) {
+      applyThemeConfig(DEFAULT_THEME, eduMode, true);
+    } else if (eduMode) {
+      applyThemeConfig(DEFAULT_THEME, true, false);
     } else if (hasPlus) {
-      applyThemeConfig(loadThemeConfig(), false);
+      applyThemeConfig(loadThemeConfig(), false, false);
     } else {
-      applyThemeConfig(DEFAULT_THEME, false);
+      applyThemeConfig(DEFAULT_THEME, false, false);
     }
-  }, [hasPlus, eduMode, view.kind]);
+  }, [hasPlus, eduMode, galaxyMode, view.kind]);
 
   // Periodically sync account token & 1-year Plus expiration
   useEffect(() => {
@@ -416,7 +438,7 @@ export default function App() {
         handleIncomingNotification({
           id: `admin_claim_${Date.now()}`,
           type: 'system',
-          title: 'تم استلام اليوزر نيم ✅',
+          title: 'تم استلام اليوزر نيم',
           body: `تم ربط حسابك باليوزر نيم @${u.username} بنجاح.`,
           createdAt: Date.now(),
           read: false,
@@ -428,7 +450,7 @@ export default function App() {
         handleIncomingNotification({
           id: `admin_claim_local_${Date.now()}`,
           type: 'system',
-          title: 'تم حفظ اليوزر نيم ✅',
+          title: 'تم حفظ اليوزر نيم',
           body: `تم تعيين اليوزر نيم @${cleanUname} لحسابك محلياً.`,
           createdAt: Date.now(),
           read: false,
@@ -503,7 +525,7 @@ export default function App() {
       handleIncomingNotification({
         id: `plus_exp_${Date.now()}`,
         type: 'system',
-        title: 'انتهت سنة اشتراك جَمْر بلس 👑',
+        title: 'انتهت سنة اشتراك جَمْر بلس',
         body: 'انتهى اشتراكك السنوي، يمكنك التجديد الآن لتفعيل كافة المزايا من جديد.',
         createdAt: Date.now(),
         read: false,
@@ -524,50 +546,54 @@ export default function App() {
     setShowAvatarCropperModal(true);
   };
 
-  // Unlock full Plus features when user enters secret code "pls1"
+  // Unlock full Plus features when user enters secret code "pls1" or "pls"
   const handleUnlockPlusViaCode = async () => {
-    const headers: Record<string, string> = {};
-    if (accountSession?.token) {
-      headers.Authorization = `Bearer ${accountSession.token}`;
-    }
-    const res = await apiFetchJson<{ ok?: boolean; plus?: JamrPlusStatus }>(
-      '/api/plus/free-unlock',
-      {
-        method: 'POST',
-        headers,
-        body: JSON.stringify({ accountToken: accountSession?.token }),
-      },
-      { unlockStorageOnGesture: true }
-    );
-
     const now = Date.now();
-    const unlocked: JamrPlusStatus =
-      res.ok && res.data?.ok && res.data.plus
-        ? res.data.plus
-        : {
-            ...plusStatus,
-            isActive: true,
-            startedAt: now,
-            expiresAt: now + ONE_YEAR_MS,
-            paymentMethod: 'free_pass',
-            priceSar: 0,
-            activatedVia: 'hidden_pass',
-            planLabel: 'تفعيل خاص (pls1)',
-          };
+    const optimisticUnlocked: JamrPlusStatus = {
+      ...plusStatus,
+      isActive: true,
+      startedAt: now,
+      expiresAt: now + ONE_YEAR_MS,
+      paymentMethod: 'free_pass',
+      priceSar: 0,
+      activatedVia: 'hidden_pass',
+      planLabel: 'تفعيل خاص (pls1)',
+    };
 
-    handleUpdatePlus(unlocked);
+    handleUpdatePlus(optimisticUnlocked);
     SoundFX.playWin();
     confetti({ particleCount: 95, spread: 75, origin: { y: 0.6 } });
     handleIncomingNotification({
-      id: `plus_code_${Date.now()}`,
+      id: `plus_code_${now}`,
       type: 'system',
-      title: 'تم تفعيل المزايا الخاصة ✨',
+      title: 'تم تفعيل المزايا الخاصة',
       body: 'تم فتح جميع الشخصيات والأنميشن وحزم الألوان والعرض على الشاشة بنجاح.',
-      createdAt: Date.now(),
+      createdAt: now,
       read: false,
     });
     setPlusPromoReason(undefined);
     setShowPlusModal(true);
+
+    try {
+      const headers: Record<string, string> = {};
+      if (accountSession?.token) {
+        headers.Authorization = `Bearer ${accountSession.token}`;
+      }
+      const res = await apiFetchJson<{ ok?: boolean; plus?: JamrPlusStatus }>(
+        '/api/plus/free-unlock',
+        {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ accountToken: accountSession?.token }),
+        },
+        { unlockStorageOnGesture: true }
+      );
+      if (res.ok && res.data?.ok && res.data.plus) {
+        handleUpdatePlus(res.data.plus);
+      }
+    } catch {
+      // keep optimistic local unlock active
+    }
   };
 
   const handleActivateEduMode = () => {
@@ -586,7 +612,7 @@ export default function App() {
     handleIncomingNotification({
       id: `edu_mode_on_${Date.now()}`,
       type: 'system',
-      title: 'تم تفعيل الوضع التعليمي 🌿',
+      title: 'تم تفعيل الوضع التعليمي',
       body: 'تغيّر مظهر المنصة إلى اللون الأخضر وتم إخفاء جميع الألعاب.',
       createdAt: Date.now(),
       read: false,
@@ -600,11 +626,78 @@ export default function App() {
     handleIncomingNotification({
       id: `edu_mode_off_${Date.now()}`,
       type: 'system',
-      title: 'تمت إزالة الوضع التعليمي ✨',
+      title: 'تمت إزالة الوضع التعليمي',
       body: 'عادت المنصة والألعاب إلى وضعها العادي.',
       createdAt: Date.now(),
       read: false,
     });
+  };
+
+  const handleActivateGalaxyMode = () => {
+    saveGalaxyMode(true);
+    setGalaxyMode(true);
+    SoundFX.playWin();
+    confetti({
+      particleCount: 110,
+      spread: 90,
+      origin: { y: 0.55 },
+      colors: ['#8B5CF6', '#22D3EE', '#D946EF', '#FFFFFF'],
+    });
+    handleIncomingNotification({
+      id: `galaxy_mode_on_${Date.now()}`,
+      type: 'system',
+      title: 'تم تفعيل وضع المجرة (Galaxy)',
+      body: 'تحوّل مظهر المنصة والألعاب إلى الطابع الفضائي والكوني.',
+      createdAt: Date.now(),
+      read: false,
+    });
+  };
+
+  const handleRemoveGalaxyMode = () => {
+    saveGalaxyMode(false);
+    setGalaxyMode(false);
+    SoundFX.playClick();
+    handleIncomingNotification({
+      id: `galaxy_mode_off_${Date.now()}`,
+      type: 'system',
+      title: 'تم إيقاف وضع المجرة',
+      body: 'عادت المنصة إلى مظهرها المعتاد.',
+      createdAt: Date.now(),
+      read: false,
+    });
+  };
+
+  const handleUnlockAdmin = (token: string | null) => {
+    try {
+      window.localStorage.setItem('jamr_admin_unlocked_v1', 'true');
+      if (token) window.localStorage.setItem('jamr_admin_token_v1', token);
+    } catch {
+      // ignore
+    }
+    setAdminUnlocked(true);
+    if (token) setAdminToken(token);
+    setShowAdminModal(true);
+    SoundFX.playWin();
+    handleIncomingNotification({
+      id: `admin2_on_${Date.now()}`,
+      type: 'system',
+      title: 'تم تفعيل صلاحيات الأدمن',
+      body: 'يمكنك الآن الوصول إلى لوحة مزايا الأدمن من قائمة المزيد.',
+      createdAt: Date.now(),
+      read: false,
+    });
+  };
+
+  const handleDisableAdmin = () => {
+    try {
+      window.localStorage.removeItem('jamr_admin_unlocked_v1');
+      window.localStorage.removeItem('jamr_admin_token_v1');
+    } catch {
+      // ignore
+    }
+    setAdminUnlocked(false);
+    setAdminToken(null);
+    setShowAdminModal(false);
   };
 
   const handleActivateLiveMode = () => {
@@ -623,7 +716,7 @@ export default function App() {
     handleIncomingNotification({
       id: `live_mode_on_${Date.now()}`,
       type: 'system',
-      title: 'تم تفعيل جَمْر لايف 🔴',
+      title: 'تم تفعيل جَمْر لايف',
       body: 'اربط حسابك في تيك توك وابدأ ألعاب البث المباشر مع المتابعين!',
       createdAt: Date.now(),
       read: false,
@@ -661,7 +754,18 @@ export default function App() {
 
   return (
     <CharacterReactionProvider>
-      <div className="min-h-screen flex flex-col bg-transparent text-[#23140E]">
+      <div className="min-h-screen flex flex-col bg-transparent text-[#23140E] relative">
+        {galaxyMode && view.kind !== 'live' && (
+          <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+            <span className="absolute top-[12%] left-[10%] w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_12px_#fff] animate-pulse" />
+            <span className="absolute top-[22%] right-[16%] w-1 h-1 rounded-full bg-cyan-300 shadow-[0_0_10px_#22D3EE] animate-pulse" />
+            <span className="absolute top-[48%] left-[24%] w-1 h-1 rounded-full bg-fuchsia-300 shadow-[0_0_10px_#E879F9] animate-pulse" />
+            <span className="absolute bottom-[18%] right-[22%] w-1.5 h-1.5 rounded-full bg-violet-200 shadow-[0_0_14px_#C4B5FD] animate-pulse" />
+            <span className="absolute bottom-[30%] left-[8%] w-1 h-1 rounded-full bg-white shadow-[0_0_10px_#fff] animate-pulse" />
+            <div className="absolute -top-32 left-1/4 w-96 h-96 rounded-full bg-violet-600/20 blur-3xl" />
+            <div className="absolute -bottom-32 right-1/4 w-96 h-96 rounded-full bg-cyan-500/15 blur-3xl" />
+          </div>
+        )}
         <Header
           playerName={playerName}
           playerAvatar={playerAvatar}
@@ -698,6 +802,10 @@ export default function App() {
           onOpenReport={() => setShowReportModal(true)}
           eduMode={eduMode}
           onRemoveEduMode={handleRemoveEduMode}
+          galaxyMode={galaxyMode}
+          onRemoveGalaxyMode={handleRemoveGalaxyMode}
+          adminUnlocked={adminUnlocked}
+          onOpenAdminPanel={() => setShowAdminModal(true)}
           liveUnlocked={liveUnlocked}
           onOpenJamrLive={() => setView({ kind: 'live' })}
         />
@@ -718,7 +826,7 @@ export default function App() {
                   }}
                   className="mt-1 px-3 py-1 rounded-lg bg-orange-500 text-white text-[11px] font-black cursor-pointer"
                 >
-                  انضمام الآن ⚡
+                  انضمام الآن
                 </button>
               )}
             </div>
@@ -945,8 +1053,58 @@ export default function App() {
               setShowSecretCodesModal(false);
               handleActivateLiveMode();
             }}
+            onActivateGalaxyMode={() => {
+              setShowSecretCodesModal(false);
+              handleActivateGalaxyMode();
+            }}
+            onUnlockAdmin={(tok) => {
+              setShowSecretCodesModal(false);
+              handleUnlockAdmin(tok);
+            }}
             onCheatActivated={(updated) => setActiveCheats(updated)}
             onClose={() => setShowSecretCodesModal(false)}
+          />
+        )}
+
+        {showAdminModal && adminUnlocked && (
+          <AdminPerksModal
+            adminToken={adminToken}
+            games={games}
+            hasPlus={hasPlus}
+            eduMode={eduMode}
+            galaxyMode={galaxyMode}
+            liveUnlocked={liveUnlocked}
+            onTogglePlus={() => {
+              if (hasPlus) {
+                const disabled = createDefaultPlusStatus();
+                handleUpdatePlus(disabled);
+              } else {
+                void handleUnlockPlusViaCode();
+              }
+            }}
+            onToggleEdu={() => {
+              if (eduMode) handleRemoveEduMode();
+              else handleActivateEduMode();
+            }}
+            onToggleGalaxy={() => {
+              if (galaxyMode) handleRemoveGalaxyMode();
+              else handleActivateGalaxyMode();
+            }}
+            onToggleLive={() => {
+              const next = !liveUnlocked;
+              saveLiveModeUnlocked(next);
+              setLiveUnlocked(next);
+            }}
+            onResetJamrainHistory={() => {
+              try {
+                window.localStorage.removeItem('jamr_jamrain_used_qids_v1');
+              } catch {
+                // ignore
+              }
+            }}
+            onCatalogUpdated={() => void fetchCatalogData()}
+            onDisableAdmin={handleDisableAdmin}
+            onClose={() => setShowAdminModal(false)}
           />
         )}
 

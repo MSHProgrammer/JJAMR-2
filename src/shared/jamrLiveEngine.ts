@@ -103,7 +103,7 @@ export function createDefaultLiveControls(): LiveBroadcastControls {
     roundDurationSec: 25,
     autoNext: true,
     giftPerksEnabled: true,
-    pinnedAnnouncement: 'أجب مباشرة في الشات أو اكتب «العب» لتدخل التحدي باسمك وصورتك! 🔥',
+    pinnedAnnouncement: 'أجب مباشرة في الشات أو اكتب «العب» لتدخل التحدي باسمك وصورتك!',
     cleanOverlayMode: false,
     spotlightPlayerId: null,
     confettiNonce: 0,
@@ -290,10 +290,10 @@ export function buildRoundForLiveGame(
       return {
         ...base,
         promptTitle: item.statement,
-        options: ['صح ✅', 'خطأ ❌'],
+        options: ['صح', 'خطأ'],
         acceptedAnswers: [item.isTrue ? 'true' : 'false'],
         hintText: item.explain,
-        revealAnswerLabel: item.isTrue ? 'الإجابة: صح ✅' : 'الإجابة: خطأ ❌',
+        revealAnswerLabel: item.isTrue ? 'الإجابة: صح' : 'الإجابة: خطأ',
       };
     }
     case 'majority_crowd': {
@@ -317,8 +317,8 @@ export function buildRoundForLiveGame(
     case 'team_tug': {
       return {
         ...base,
-        promptTitle: 'شد الحبل المباشر: فريق النار 🔥 ضد فريق الثلج ❄️',
-        options: ['فريق النار 🔥 (اكتب: نار أو 1)', 'فريق الثلج ❄️ (اكتب: ثلج أو 2)'],
+        promptTitle: 'شد الحبل المباشر: فريق النار ضد فريق الثلج',
+        options: ['فريق النار (اكتب: نار أو 1)', 'فريق الثلج (اكتب: ثلج أو 2)'],
         teamAScore: 0,
         teamBScore: 0,
         revealAnswerLabel: 'الفريق صاحب أكثر رسائل الدعم يفوز!',
@@ -331,7 +331,7 @@ export function buildRoundForLiveGame(
       return {
         ...base,
         promptTitle: 'القنبلة بيد متابع الآن! اكتب «تمرير» بسرعة قبل الانفجار!',
-        promptVisual: '💣',
+        promptVisual: '',
         bombHolderId: starter,
         bombExplodeAt: now + explodeSec * 1000,
         endsAt: now + explodeSec * 1000,
@@ -408,7 +408,7 @@ export function buildRoundForLiveGame(
       return {
         ...base,
         promptTitle: `زعيم البث ظهر! اكتب «هجوم» أو نقطة الضعف («${weak}») لهزيمته معاً!`,
-        promptVisual: '🐉',
+        promptVisual: '',
         bossHp: 500,
         bossMaxHp: 500,
         bossWeaknessWord: weak,
@@ -419,7 +419,7 @@ export function buildRoundForLiveGame(
       return {
         ...base,
         promptTitle: 'عجلة الحظ المباشرة! اكتب «سحب» أو «العب» لتدخل السحب!',
-        promptVisual: '🎡',
+        promptVisual: '',
         revealAnswerLabel: 'جاهز لتدوير العجلة!',
       };
     }
@@ -611,7 +611,7 @@ export function processIncomingTikTokChat(
             baseChat.pointsAwarded = pointsAwarded;
             soundToTrigger = 'correct';
             if (round.winnersThisRound.length === 1) {
-              eventsFeed = appendLiveFeed(eventsFeed, `⚡ ${nickname} أجاب أولاً (+${pointsAwarded})!`, 'win');
+              eventsFeed = appendLiveFeed(eventsFeed, `${nickname} أجاب أولاً (+${pointsAwarded})!`, 'win');
               triggerConfetti = true;
             }
           }
@@ -734,7 +734,7 @@ export function processIncomingTikTokChat(
             pointsAwarded = 5 * mult;
             players[playerIdx].score += pointsAwarded;
             players[playerIdx].lastAnswerAt = now;
-            eventsFeed = appendLiveFeed(eventsFeed, `💣 ${nickname} مرّر القنبلة إلى ${nextHolder.nickname}!`, 'control');
+            eventsFeed = appendLiveFeed(eventsFeed, `${nickname} مرّر القنبلة إلى ${nextHolder.nickname}!`, 'control');
             soundToTrigger = 'pass';
           }
         }
@@ -801,7 +801,7 @@ export function processIncomingTikTokChat(
           baseChat.pointsAwarded = pointsAwarded;
           if (round.bossHp === 0) {
             round.phase = 'reveal';
-            eventsFeed = appendLiveFeed(eventsFeed, `🐉 الضربة القاضية من ${nickname}! سقط الزعيم!`, 'win');
+            eventsFeed = appendLiveFeed(eventsFeed, `الضربة القاضية من ${nickname}! سقط الزعيم!`, 'win');
             triggerConfetti = true;
             soundToTrigger = 'win';
           }
@@ -884,7 +884,7 @@ export function finalizeLiveRound(state: LiveSessionState): LiveSessionState {
       return p;
     });
     round.revealAnswerLabel =
-      a >= b ? `فاز فريق النار 🔥 (${a} مقابل ${b})` : `فاز فريق الثلج ❄️ (${b} مقابل ${a})`;
+      a >= b ? `فاز فريق النار (${a} مقابل ${b})` : `فاز فريق الثلج (${b} مقابل ${a})`;
   } else if (round.gameId === 'number_auction' && typeof round.targetNumber === 'number') {
     const target = round.targetNumber;
     let bestId: string | null = null;
@@ -913,7 +913,7 @@ export function finalizeLiveRound(state: LiveSessionState): LiveSessionState {
         ];
         eventsFeed = appendLiveFeed(
           eventsFeed,
-          `🎯 أقرب تخمين: ${winner.nickname} (${round.numericGuessesByPlayer[bestId]})!`,
+          `أقرب تخمين: ${winner.nickname} (${round.numericGuessesByPlayer[bestId]})!`,
           'win'
         );
       }
@@ -922,7 +922,7 @@ export function finalizeLiveRound(state: LiveSessionState): LiveSessionState {
     const loser = players.find((p) => p.uniqueId === round.bombHolderId);
     if (loser) {
       loser.eliminated = true;
-      eventsFeed = appendLiveFeed(eventsFeed, `💥 انفجرت القنبلة على ${loser.nickname}!`, 'alert');
+      eventsFeed = appendLiveFeed(eventsFeed, `انفجرت القنبلة على ${loser.nickname}!`, 'alert');
     }
     players = players.map((p) => (!p.eliminated ? { ...p, score: p.score + 8 * mult } : p));
   } else if (round.gameId === 'knockout_10') {
@@ -990,7 +990,7 @@ export function applyHostControlToLiveSession(
       controls.autoJoinOnAnswer = !controls.autoJoinOnAnswer;
       eventsFeed = appendLiveFeed(
         eventsFeed,
-        controls.autoJoinOnAnswer ? '✅ استقبال الإجابات من كل الشات مباشرة مفعل' : '🔒 استقبال الإجابات للمنضمين فقط',
+        controls.autoJoinOnAnswer ? 'استقبال الإجابات من كل الشات مباشرة مفعل' : 'استقبال الإجابات للمنضمين فقط',
         'control'
       );
       break;
@@ -1049,13 +1049,13 @@ export function applyHostControlToLiveSession(
         };
         round.revealAnswerLabel = `الفائز بالسحب: ${picked.nickname} (@${picked.uniqueId})`;
         controls.confettiNonce += 1;
-        eventsFeed = appendLiveFeed(eventsFeed, `🎡 عجلة الحظ اختارت ${picked.nickname}! (+${pts})`, 'win');
+        eventsFeed = appendLiveFeed(eventsFeed, `عجلة الحظ اختارت ${picked.nickname}! (+${pts})`, 'win');
       }
       break;
     }
     case 'toggle_lobby_lock': {
       controls.lobbyLocked = !controls.lobbyLocked;
-      eventsFeed = appendLiveFeed(eventsFeed, controls.lobbyLocked ? '🔒 تم إغلاق دخول اللاعبين الجدد' : '🔓 تم فتح دخول اللاعبين', 'control');
+      eventsFeed = appendLiveFeed(eventsFeed, controls.lobbyLocked ? 'تم إغلاق دخول اللاعبين الجدد' : 'تم فتح دخول اللاعبين', 'control');
       break;
     }
     case 'set_join_keyword': {
@@ -1090,7 +1090,7 @@ export function applyHostControlToLiveSession(
       if (uid && !controls.bannedUsers.includes(uid)) {
         controls.bannedUsers = [...controls.bannedUsers, uid];
       }
-      eventsFeed = appendLiveFeed(eventsFeed, `🚫 تم حظر @${uid} من اللعب في البث`, 'alert');
+      eventsFeed = appendLiveFeed(eventsFeed, `تم حظر @${uid} من اللعب في البث`, 'alert');
       break;
     }
     case 'unban_player': {
@@ -1154,13 +1154,13 @@ export function applyHostControlToLiveSession(
     }
     case 'reset_scores': {
       players = players.map((p) => ({ ...p, score: 0, correctCount: 0, streak: 0, eliminated: false }));
-      eventsFeed = appendLiveFeed(eventsFeed, '🔄 تم تصفير نقاط جميع المتابعين', 'control');
+      eventsFeed = appendLiveFeed(eventsFeed, 'تم تصفير نقاط جميع المتابعين', 'control');
       break;
     }
     case 'clear_lobby': {
       players = [];
       round = null;
-      eventsFeed = appendLiveFeed(eventsFeed, '🧹 تم تفريغ قائمة المشاركين لبدء دورة جديدة', 'control');
+      eventsFeed = appendLiveFeed(eventsFeed, 'تم تفريغ قائمة المشاركين لبدء دورة جديدة', 'control');
       break;
     }
     case 'set_media_flags': {
@@ -1229,7 +1229,7 @@ export function applyTikTokGiftToLiveSession(
       totalGiftsDiamonds: state.stats.totalGiftsDiamonds + diamonds,
     },
     chatMessages: [chatMsg, ...state.chatMessages].slice(0, 60),
-    eventsFeed: appendLiveFeed(state.eventsFeed, `🎁 ${nickname} أرسل ${gift.giftName} (${diamonds} 💎)!`, 'gift'),
+    eventsFeed: appendLiveFeed(state.eventsFeed, `${nickname} أرسل ${gift.giftName} (${diamonds})!`, 'gift'),
     updatedAt: now,
   };
 }

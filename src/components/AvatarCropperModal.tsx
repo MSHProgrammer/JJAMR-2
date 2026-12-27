@@ -141,7 +141,7 @@ export const AvatarCropperModal: React.FC<AvatarCropperModalProps> = ({ onSave, 
         <div className="p-5 space-y-4">
           <label className="w-full flex items-center justify-center gap-2 py-3 px-4 rounded-2xl border-2 border-dashed border-orange-300 bg-[#FFF8EE] hover:bg-amber-50 text-orange-700 font-black text-xs sm:text-sm cursor-pointer">
             <ImagePlus className="w-5 h-5" />
-            <span>{imageEl ? 'اختيار صورة أخرى من الاستوديو' : 'اضغط لاختيار صورة من الاستوديو 📱'}</span>
+            <span>{imageEl ? 'اختيار صورة أخرى من الاستوديو' : 'اضغط لاختيار صورة من الاستوديو'}</span>
             <input type="file" accept="image/*" onChange={handleFileChange} className="hidden" />
           </label>
 

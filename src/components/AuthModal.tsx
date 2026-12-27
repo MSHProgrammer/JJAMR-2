@@ -106,7 +106,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
       }
       SoundFX.playCorrect();
       onAuthSuccess(nextSession, res.data.account.plus, res.data.plusExpired);
-      setSuccessMsg('تم تسجيل الدخول بنجاح وحفظ حسابك! ✅');
+      setSuccessMsg('تم تسجيل الدخول بنجاح وحفظ حسابك!');
       return;
     }
 
@@ -119,7 +119,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
     saveAccountSession(localSession);
     SoundFX.playCorrect();
     onAuthSuccess(localSession, isPlusActive(plusStatus) ? plusStatus : createDefaultPlusStatus(), false);
-    setSuccessMsg('تم تسجيل الدخول وحفظ بيانات الحساب على جهازك! ✅');
+    setSuccessMsg('تم تسجيل الدخول وحفظ بيانات الحساب على جهازك!');
   };
 
   return (
@@ -133,7 +133,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <div className="flex items-center justify-between px-6 py-4 border-b border-amber-200 bg-[#FFF8EE]">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-orange-500" />
-            <h2 className="text-lg font-black text-[#23140E]">حسابك الاختياري في جَمْر 🔐</h2>
+            <h2 className="text-lg font-black text-[#23140E]">حسابك الاختياري في جَمْر</h2>
           </div>
           <button
             type="button"

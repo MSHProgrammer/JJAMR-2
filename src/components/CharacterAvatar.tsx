@@ -308,22 +308,7 @@ const CharacterAvatarInner: React.FC<CharacterAvatarProps> = ({
               ? 'ring-2 ring-purple-400 shadow-[0_0_14px_rgba(168,85,247,0.45)]'
               : 'ring-1 ring-purple-300/80 shadow-sm';
 
-  const statusEmoji =
-    mood === 'win'
-      ? '👑'
-      : mood === 'lose'
-        ? '💫'
-        : mood === 'typing'
-          ? '✍️'
-          : mood === 'chat_sent'
-            ? '💬'
-            : mood === 'picking_game'
-              ? '🎮'
-              : mood === 'shocked'
-                ? '😮'
-                : mood === 'excited'
-                  ? '🔥'
-                  : null;
+  const statusEmoji: string | null = null;
 
   const frameMeta = plusFrame ? PLUS_AVATAR_FRAMES.find((f) => f.id === plusFrame) : undefined;
   const glowCss = getGlowStyleForPlayer(isPlus, plusGlow);

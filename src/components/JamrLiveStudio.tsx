@@ -49,10 +49,10 @@ interface JamrLiveStudioProps {
 }
 
 const SOUND_EFFECTS: Array<{ id: string; label: string; emoji: string }> = [
-  { id: 'horn', label: 'بوق البث', emoji: '📣' },
-  { id: 'applause', label: 'تصفيق', emoji: '👏' },
-  { id: 'correct', label: 'صح!', emoji: '✅' },
-  { id: 'suspense', label: 'تشويق', emoji: '🚨' },
+  { id: 'horn', label: 'بوق البث', emoji: '' },
+  { id: 'applause', label: 'تصفيق', emoji: '' },
+  { id: 'correct', label: 'صح!', emoji: '' },
+  { id: 'suspense', label: 'تشويق', emoji: '' },
 ];
 
 function playStudioSound(soundId: string): void {
@@ -528,7 +528,7 @@ export const JamrLiveStudio: React.FC<JamrLiveStudioProps> = ({
                         : 'bg-zinc-900 text-zinc-400 border border-zinc-800'
                     }`}
                   >
-                    {session?.tiktokConnectionStatus === 'connected' ? 'LIVE متصل الآن 🔴' : 'جاهز للبث'}
+                    {session?.tiktokConnectionStatus === 'connected' ? 'LIVE متصل الآن' : 'جاهز للبث'}
                   </span>
                 </div>
                 <p className="text-xs text-zinc-400">
@@ -642,7 +642,7 @@ export const JamrLiveStudio: React.FC<JamrLiveStudioProps> = ({
               ) : (
                 <div className="flex items-center gap-3">
                   <div className="w-11 h-11 rounded-xl bg-zinc-900 border border-zinc-800 flex items-center justify-center text-xl">
-                    🎵
+                   
                   </div>
                   <div>
                     <div className="text-sm font-black text-white">الخطوة 1: اربط حسابك الحقيقي في تيك توك</div>
@@ -692,7 +692,7 @@ export const JamrLiveStudio: React.FC<JamrLiveStudioProps> = ({
                         className="px-4 py-2.5 rounded-xl bg-[#FF0050] hover:bg-rose-600 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                       >
                         <Radio className="w-4 h-4" />
-                        <span>{connectingLive ? 'جاري الاتصال بالشات...' : 'بدء البث وربط الشات الحي 🔴'}</span>
+                        <span>{connectingLive ? 'جاري الاتصال بالشات...' : 'بدء البث وربط الشات الحي'}</span>
                       </button>
                     )}
 
@@ -718,7 +718,7 @@ export const JamrLiveStudio: React.FC<JamrLiveStudioProps> = ({
               <div className="rounded-xl bg-zinc-950 border border-amber-500/50 p-3.5 text-xs space-y-2 text-zinc-300">
                 <div className="font-black text-amber-400">
                   {oauthSetupInfo.invalidClientKey
-                    ? `⚠️ سبب خطأ تيك توك (client_key): قيمة TIKTOK_CLIENT_KEY المضبوطة حالياً هي ${oauthSetupInfo.keyHint || 'غير صالحة'} وليست مفتاح تطبيق تيك توك حقيقي.`
+                    ? `سبب خطأ تيك توك (client_key): قيمة TIKTOK_CLIENT_KEY المضبوطة حالياً هي ${oauthSetupInfo.keyHint || 'غير صالحة'} وليست مفتاح تطبيق تيك توك حقيقي.`
                     : 'لإتمام الربط الحقيقي بتيك توك، أضف مفاتيح التطبيق في Secrets داخل المنصة:'}
                 </div>
                 {oauthSetupInfo.error && <div className="text-rose-300 font-bold">{oauthSetupInfo.error}</div>}
@@ -753,8 +753,8 @@ export const JamrLiveStudio: React.FC<JamrLiveStudioProps> = ({
             <div className="xl:col-span-4 rounded-2xl bg-[#0B0B10] border border-zinc-800 flex flex-col overflow-hidden max-h-[760px]">
               <div className="grid grid-cols-3 border-b border-zinc-800 bg-[#08080C]">
                 {[
-                  { id: 'games', label: '20 لعبة 🎮' },
-                  { id: 'controls', label: 'التحكمات (24) 🎛️' },
+                  { id: 'games', label: '20 لعبة' },
+                  { id: 'controls', label: 'التحكمات (24)' },
                   { id: 'players', label: `اللاعبون (${sortedPlayers.length})` },
                 ].map((tab) => (
                   <button
@@ -786,7 +786,7 @@ export const JamrLiveStudio: React.FC<JamrLiveStudioProps> = ({
                         className="w-full bg-[#050507] border border-zinc-700 rounded-lg px-2.5 py-2 text-xs font-bold text-white focus:outline-none focus:border-[#00F2EA]"
                       >
                         <option value="default">أسئلة جَمْر لايف السريعة (افتراضي)</option>
-                        <option value="jamrain_all">🔥 عشوائي من كل مواضيع جَمْرَيْن ({ALL_JAMRAIN_TOPIC_SPECS.length} موضوع)</option>
+                        <option value="jamrain_all">عشوائي من كل مواضيع جَمْرَيْن ({ALL_JAMRAIN_TOPIC_SPECS.length} موضوع)</option>
                         {ALL_JAMRAIN_TOPIC_SPECS.map((t) => (
                           <option key={t.id} value={t.id}>
                             {t.icon} {t.name} ({t.category})
@@ -1062,7 +1062,7 @@ export const JamrLiveStudio: React.FC<JamrLiveStudioProps> = ({
                         className="w-full py-2 rounded-lg bg-gradient-to-l from-[#FF0050] to-amber-500 text-white font-black flex items-center justify-center gap-1.5 cursor-pointer"
                       >
                         <Sparkles className="w-4 h-4" />
-                        <span>إطلاق كونفيتي احتفالي 🎉</span>
+                        <span>إطلاق كونفيتي احتفالي</span>
                       </button>
                     </div>
 
@@ -1273,7 +1273,7 @@ export const JamrLiveStudio: React.FC<JamrLiveStudioProps> = ({
                     <div className="flex items-center gap-2.5">
                       {renderPlayerAvatar(spotlightPlayer, 'w-10 h-10')}
                       <div>
-                        <div className="text-[11px] font-black text-amber-300">نجم البث الآن ✨</div>
+                        <div className="text-[11px] font-black text-amber-300">نجم البث الآن</div>
                         <div className="text-sm font-black text-white">
                           {spotlightPlayer.nickname} (@{spotlightPlayer.uniqueId})
                         </div>
@@ -1381,8 +1381,8 @@ export const JamrLiveStudio: React.FC<JamrLiveStudioProps> = ({
                     {round.gameId === 'team_tug' && (
                       <div className="space-y-2 rounded-2xl bg-[#12121B] border border-zinc-800 p-4">
                         <div className="flex justify-between text-xs font-black">
-                          <span className="text-[#FF0050]">🔥 فريق النار ({round.teamAScore || 0})</span>
-                          <span className="text-[#00F2EA]">❄️ فريق الثلج ({round.teamBScore || 0})</span>
+                          <span className="text-[#FF0050]">فريق النار ({round.teamAScore || 0})</span>
+                          <span className="text-[#00F2EA]">فريق الثلج ({round.teamBScore || 0})</span>
                         </div>
                         <div className="h-4 w-full rounded-full bg-zinc-900 overflow-hidden flex border border-zinc-800">
                           {(() => {
@@ -1420,7 +1420,7 @@ export const JamrLiveStudio: React.FC<JamrLiveStudioProps> = ({
                             <div className="text-xs text-zinc-400">بانتظار مشارك يكتب «العب» أو «تمرير»...</div>
                           );
                         })()}
-                        <span className="text-3xl animate-bounce">💣</span>
+                        <span className="text-3xl animate-bounce"></span>
                       </div>
                     )}
 
@@ -1428,7 +1428,7 @@ export const JamrLiveStudio: React.FC<JamrLiveStudioProps> = ({
                     {round.gameId === 'boss_raid' && (
                       <div className="space-y-2 rounded-2xl bg-[#12121B] border border-zinc-800 p-4">
                         <div className="flex justify-between text-xs font-black">
-                          <span className="text-rose-400">🐉 طاقة زعيم البث</span>
+                          <span className="text-rose-400">طاقة زعيم البث</span>
                           <span className="text-white tabular-nums">
                             {round.bossHp ?? 0} / {round.bossMaxHp ?? 500} HP
                           </span>
@@ -1451,7 +1451,7 @@ export const JamrLiveStudio: React.FC<JamrLiveStudioProps> = ({
                           <div className="flex flex-col items-center gap-2">
                             {renderPlayerAvatar(round.wheelWinner, 'w-16 h-16')}
                             <div className="text-base font-black text-[#00F2EA]">
-                              🎉 الفائز: {round.wheelWinner.nickname} (@{round.wheelWinner.uniqueId})
+                              الفائز: {round.wheelWinner.nickname} (@{round.wheelWinner.uniqueId})
                             </div>
                           </div>
                         ) : (
@@ -1465,7 +1465,7 @@ export const JamrLiveStudio: React.FC<JamrLiveStudioProps> = ({
                             onClick={() => void sendControl('spin_wheel')}
                             className="px-5 py-2.5 rounded-xl bg-gradient-to-l from-[#FF0050] to-[#00F2EA] text-white font-black text-xs cursor-pointer"
                           >
-                            🎡 تدوير عجلة الحظ الآن!
+                            تدوير عجلة الحظ الآن!
                           </button>
                         )}
                       </div>
@@ -1598,7 +1598,7 @@ export const JamrLiveStudio: React.FC<JamrLiveStudioProps> = ({
               {/* Real-Time TikTok Chat & Events Feed */}
               <div className="rounded-2xl bg-[#0B0B10] border border-zinc-800 p-3.5 flex-1 flex flex-col min-h-[280px] overflow-hidden">
                 <div className="flex items-center justify-between pb-2 border-b border-zinc-800">
-                  <span className="text-xs font-black text-white">شات البث المباشر 💬</span>
+                  <span className="text-xs font-black text-white">شات البث المباشر</span>
                   <span className="text-[10px] font-bold text-[#00F2EA]">تحديث فوري</span>
                 </div>
 
