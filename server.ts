@@ -1070,6 +1070,17 @@ function redeemCheatOnServer(body: Record<string, unknown>): { status: number; j
     };
   }
 
+  if (normalizedCode === 'whj') {
+    return {
+      status: 200,
+      json: {
+        ok: true,
+        kind: 'whj_mode',
+        message: 'تم فتح لعبة وهج (WHJ)!',
+      },
+    };
+  }
+
   const cheats = dataStore.cheatCodes || [];
   const match = cheats.find(
     (c) => c.enabled && normalizeDigits(c.code.trim()).toUpperCase() === rawCode.toUpperCase()

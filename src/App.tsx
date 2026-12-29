@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import confetti from 'canvas-confetti';
+import { ArrowRight } from 'lucide-react';
 import {
   AppNotification,
   BarrahCategory,
@@ -70,7 +71,8 @@ type ViewMode =
   | { kind: 'home' }
   | { kind: 'offline'; game: GameConfig; matchKey: number }
   | { kind: 'online'; tab: 'create' | 'join'; gameId?: string; roomCode?: string; matchKey: number }
-  | { kind: 'live'; overlayLiveId?: string };
+  | { kind: 'live'; overlayLiveId?: string }
+  | { kind: 'whj' };
 
 export default function App() {
   const [playerName, setPlayerName] = useState<string>(() => {
@@ -723,6 +725,27 @@ export default function App() {
     });
   };
 
+  const handleActivateWhjMode = () => {
+    setOnlineMatchActive(false);
+    setActiveRoomCode(null);
+    setShowAdminModal(false);
+    setShowPlusModal(false);
+    setView({ kind: 'whj' });
+    SoundFX.playWin();
+  };
+
+  const handleExitWhjMode = () => {
+    try {
+      if (document.pointerLockElement && document.exitPointerLock) {
+        document.exitPointerLock();
+      }
+    } catch {
+      // ignore
+    }
+    SoundFX.playClick();
+    setView({ kind: 'home' });
+  };
+
   const openOfflineGame = (game: GameConfig) => {
     if (game.underMaintenance || !game.isActive) {
       setMaintenanceGame(game);
@@ -755,7 +778,7 @@ export default function App() {
   return (
     <CharacterReactionProvider>
       <div className="min-h-screen flex flex-col bg-transparent text-[#23140E] relative">
-        {galaxyMode && view.kind !== 'live' && (
+        {galaxyMode && view.kind !== 'live' && view.kind !== 'whj' && (
           <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
             <span className="absolute top-[12%] left-[10%] w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_12px_#fff] animate-pulse" />
             <span className="absolute top-[22%] right-[16%] w-1 h-1 rounded-full bg-cyan-300 shadow-[0_0_10px_#22D3EE] animate-pulse" />
@@ -766,6 +789,7 @@ export default function App() {
             <div className="absolute -bottom-32 right-1/4 w-96 h-96 rounded-full bg-cyan-500/15 blur-3xl" />
           </div>
         )}
+        {view.kind !== 'whj' && (
         <Header
           playerName={playerName}
           playerAvatar={playerAvatar}
@@ -809,6 +833,7 @@ export default function App() {
           liveUnlocked={liveUnlocked}
           onOpenJamrLive={() => setView({ kind: 'live' })}
         />
+        )}
 
         {/* Real-time Push Notification Toast */}
         {liveToastNotif && (
@@ -950,9 +975,28 @@ export default function App() {
               onExit={() => setView({ kind: 'home' })}
             />
           )}
+
+          {view.kind === 'whj' && (
+            <div className="fixed inset-0 z-[100] bg-[#140b33]">
+              <iframe
+                src="/assets/aistudio/index_cf39980d.html"
+                title="وهج | WHJ"
+                allow="fullscreen; pointer-lock; autoplay"
+                className="w-full h-full border-0 bg-[#140b33] block"
+              />
+              <button
+                type="button"
+                onClick={handleExitWhjMode}
+                className="fixed top-12 left-3 z-[120] inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#140b33]/85 hover:bg-[#23144f] border border-[#f5c96a]/75 text-[#f5c96a] font-black text-xs sm:text-sm shadow-lg backdrop-blur-md cursor-pointer transition-all"
+              >
+                <ArrowRight className="w-4 h-4" />
+                <span>رجوع إلى جَمْر</span>
+              </button>
+            </div>
+          )}
         </main>
 
-        <Footer onOpenReport={() => setShowReportModal(true)} />
+        {view.kind !== 'whj' && <Footer onOpenReport={() => setShowReportModal(true)} />}
 
         {/* Zero-Login First-Load Name + Character Onboarding */}
         {!playerName && (
@@ -1056,6 +1100,10 @@ export default function App() {
             onActivateGalaxyMode={() => {
               setShowSecretCodesModal(false);
               handleActivateGalaxyMode();
+            }}
+            onActivateWhjMode={() => {
+              setShowSecretCodesModal(false);
+              handleActivateWhjMode();
             }}
             onUnlockAdmin={(tok) => {
               setShowSecretCodesModal(false);
