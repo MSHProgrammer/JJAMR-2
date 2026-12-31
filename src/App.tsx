@@ -30,16 +30,19 @@ import { SecretCodesModal, ActiveCheatEntry, loadActiveCheats } from './componen
 import { FriendsAndNotificationsModal } from './components/FriendsAndNotificationsModal';
 import { JamrLiveStudio } from './components/JamrLiveStudio';
 import { AdminPerksModal } from './components/AdminPerksModal';
+import { HackerMatrixOverlay } from './components/HackerMatrixOverlay';
 import { CharacterReactionProvider } from './context/CharacterReactionContext';
 import {
   applyThemeConfig,
   DEFAULT_THEME,
   loadEduMode,
   loadGalaxyMode,
+  loadHackerMode,
   loadLiveModeUnlocked,
   loadThemeConfig,
   saveEduMode,
   saveGalaxyMode,
+  saveHackerMode,
   saveLiveModeUnlocked,
 } from './utils/themeManager';
 import {
@@ -144,6 +147,7 @@ export default function App() {
   const [maintenanceGame, setMaintenanceGame] = useState<GameConfig | null>(null);
   const [eduMode, setEduMode] = useState<boolean>(() => loadEduMode());
   const [galaxyMode, setGalaxyMode] = useState<boolean>(() => loadGalaxyMode());
+  const [hackerMode, setHackerMode] = useState<boolean>(() => loadHackerMode());
   const [liveUnlocked, setLiveUnlocked] = useState<boolean>(() => loadLiveModeUnlocked());
   const [adminUnlocked, setAdminUnlocked] = useState<boolean>(() => {
     try {
@@ -164,26 +168,29 @@ export default function App() {
   const hasPlus = isPlusActive(plusStatus);
   const visibleGames = eduMode ? [] : games;
 
-  // Apply custom CSS colors, Cosmic Galaxy Mode, Educational Green Mode, or Obsidian-Black Jamr Live theme
+  // Apply custom CSS colors, Hacker Matrix Mode, Cosmic Galaxy Mode, Educational Green Mode, or Obsidian-Black Jamr Live theme
   useEffect(() => {
     if (view.kind === 'live') {
       document.documentElement.setAttribute('data-jamr-live', 'true');
       document.documentElement.removeAttribute('data-jamr-edu');
       document.documentElement.removeAttribute('data-jamr-galaxy');
+      document.documentElement.removeAttribute('data-jamr-hacker');
       document.documentElement.removeAttribute('data-jamr-themed');
       return;
     }
     document.documentElement.removeAttribute('data-jamr-live');
-    if (galaxyMode) {
-      applyThemeConfig(DEFAULT_THEME, eduMode, true);
+    if (hackerMode) {
+      applyThemeConfig(DEFAULT_THEME, eduMode, galaxyMode, true);
+    } else if (galaxyMode) {
+      applyThemeConfig(DEFAULT_THEME, eduMode, true, false);
     } else if (eduMode) {
-      applyThemeConfig(DEFAULT_THEME, true, false);
+      applyThemeConfig(DEFAULT_THEME, true, false, false);
     } else if (hasPlus) {
-      applyThemeConfig(loadThemeConfig(), false, false);
+      applyThemeConfig(loadThemeConfig(), false, false, false);
     } else {
-      applyThemeConfig(DEFAULT_THEME, false, false);
+      applyThemeConfig(DEFAULT_THEME, false, false, false);
     }
-  }, [hasPlus, eduMode, galaxyMode, view.kind]);
+  }, [hasPlus, eduMode, galaxyMode, hackerMode, view.kind]);
 
   // Periodically sync account token & 1-year Plus expiration
   useEffect(() => {
@@ -669,6 +676,40 @@ export default function App() {
     });
   };
 
+  const handleActivateHackerMode = () => {
+    saveHackerMode(true);
+    setHackerMode(true);
+    SoundFX.playWin();
+    confetti({
+      particleCount: 95,
+      spread: 85,
+      origin: { y: 0.55 },
+      colors: ['#00FF41', '#00C853', '#D9FFE2', '#021205'],
+    });
+    handleIncomingNotification({
+      id: `hacker_mode_on_${Date.now()}`,
+      type: 'system',
+      title: 'تم اختراق النظام (1010)',
+      body: 'تم تفعيل وضع الماتريكس الأخضر مع مؤثرات القلتش والشاشة البرمجية.',
+      createdAt: Date.now(),
+      read: false,
+    });
+  };
+
+  const handleRemoveHackerMode = () => {
+    saveHackerMode(false);
+    setHackerMode(false);
+    SoundFX.playClick();
+    handleIncomingNotification({
+      id: `hacker_mode_off_${Date.now()}`,
+      type: 'system',
+      title: 'تم إيقاف وضع الهكر (1010)',
+      body: 'عادت المنصة إلى مظهرها المعتاد.',
+      createdAt: Date.now(),
+      read: false,
+    });
+  };
+
   const handleUnlockAdmin = (token: string | null) => {
     try {
       window.localStorage.setItem('jamr_admin_unlocked_v1', 'true');
@@ -778,7 +819,10 @@ export default function App() {
   return (
     <CharacterReactionProvider>
       <div className="min-h-screen flex flex-col bg-transparent text-[#23140E] relative">
-        {galaxyMode && view.kind !== 'live' && view.kind !== 'whj' && (
+        {hackerMode && view.kind !== 'live' && view.kind !== 'whj' && (
+          <HackerMatrixOverlay />
+        )}
+        {galaxyMode && !hackerMode && view.kind !== 'live' && view.kind !== 'whj' && (
           <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
             <span className="absolute top-[12%] left-[10%] w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_12px_#fff] animate-pulse" />
             <span className="absolute top-[22%] right-[16%] w-1 h-1 rounded-full bg-cyan-300 shadow-[0_0_10px_#22D3EE] animate-pulse" />
@@ -828,6 +872,8 @@ export default function App() {
           onRemoveEduMode={handleRemoveEduMode}
           galaxyMode={galaxyMode}
           onRemoveGalaxyMode={handleRemoveGalaxyMode}
+          hackerMode={hackerMode}
+          onRemoveHackerMode={handleRemoveHackerMode}
           adminUnlocked={adminUnlocked}
           onOpenAdminPanel={() => setShowAdminModal(true)}
           liveUnlocked={liveUnlocked}
@@ -1104,6 +1150,10 @@ export default function App() {
             onActivateWhjMode={() => {
               setShowSecretCodesModal(false);
               handleActivateWhjMode();
+            }}
+            onActivateHackerMode={() => {
+              setShowSecretCodesModal(false);
+              handleActivateHackerMode();
             }}
             onUnlockAdmin={(tok) => {
               setShowSecretCodesModal(false);

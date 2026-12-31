@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import confetti from 'canvas-confetti';
 import {
   Check,
+  ChevronLeft,
   Flame,
   Lightbulb,
   Lock,
@@ -16,6 +17,7 @@ import {
   SlidersHorizontal,
   Sparkles,
   Trophy,
+  Users,
   X,
 } from 'lucide-react';
 import { Question, Section, Topic } from '../../types/jamr';
@@ -35,10 +37,84 @@ interface JamrainEngineProps {
 interface LifelinesState {
   friend: boolean; // +30s
   twoAnswers: boolean; // 2 attempts
-  pit: boolean; // double & deduct
+  pit: boolean; // double & risk/deduct
 }
 
 type DifficultyMode = 'normal' | 'legendary';
+type TeamCount = 2 | 3 | 4;
+
+interface TeamPalette {
+  cardBorder: string;
+  cardBg: string;
+  accentBg: string;
+  accentHover: string;
+  accentText: string;
+  badgeText: string;
+  scoreChipBg: string;
+  scoreChipBorder: string;
+  decideBtn: string;
+}
+
+const TEAM_PALETTES: TeamPalette[] = [
+  {
+    cardBorder: 'border-[#FFB703]',
+    cardBg: 'bg-[#FFF8EE]',
+    accentBg: 'bg-gradient-to-l from-[#FF6B00] to-[#E62E1B]',
+    accentHover: 'hover:bg-[#f5ad00]',
+    accentText: 'text-white',
+    badgeText: 'text-[#D9480F]',
+    scoreChipBg: 'bg-amber-50',
+    scoreChipBorder: 'border-amber-200',
+    decideBtn: 'bg-[#FFB703] hover:bg-[#f5ad00] text-[#24141D]',
+  },
+  {
+    cardBorder: 'border-[#0D9488]',
+    cardBg: 'bg-[#F0FDFA]',
+    accentBg: 'bg-gradient-to-l from-[#0D9488] to-[#0F766E]',
+    accentHover: 'hover:bg-[#0f766e]',
+    accentText: 'text-white',
+    badgeText: 'text-[#0F766E]',
+    scoreChipBg: 'bg-teal-50',
+    scoreChipBorder: 'border-teal-200',
+    decideBtn: 'bg-[#0D9488] hover:bg-[#0f766e] text-white',
+  },
+  {
+    cardBorder: 'border-[#8B5CF6]',
+    cardBg: 'bg-[#F5F3FF]',
+    accentBg: 'bg-gradient-to-l from-[#7C3AED] to-[#6D28D9]',
+    accentHover: 'hover:bg-[#6D28D9]',
+    accentText: 'text-white',
+    badgeText: 'text-[#6D28D9]',
+    scoreChipBg: 'bg-violet-50',
+    scoreChipBorder: 'border-violet-200',
+    decideBtn: 'bg-[#7C3AED] hover:bg-[#6D28D9] text-white',
+  },
+  {
+    cardBorder: 'border-[#E11D48]',
+    cardBg: 'bg-[#FFF1F2]',
+    accentBg: 'bg-gradient-to-l from-[#E11D48] to-[#BE123C]',
+    accentHover: 'hover:bg-[#BE123C]',
+    accentText: 'text-white',
+    badgeText: 'text-[#BE123C]',
+    scoreChipBg: 'bg-rose-50',
+    scoreChipBorder: 'border-rose-200',
+    decideBtn: 'bg-[#E11D48] hover:bg-[#BE123C] text-white',
+  },
+];
+
+const FALLBACK_TEAM_LABELS = ['الفريق الأول', 'الفريق الثاني', 'الفريق الثالث', 'الفريق الرابع'];
+
+function getSlotIndicesForTeam(teamCount: TeamCount, teamIdx: number): number[] {
+  if (teamCount === 2) {
+    return teamIdx === 0 ? [0, 1, 2] : [3, 4, 5];
+  }
+  if (teamCount === 3) {
+    return [teamIdx * 2, teamIdx * 2 + 1];
+  }
+  // 4 teams: each team picks exactly 1 topic fairly ([0], [1], [2], [3]);
+  // slots [4, 5] are reserved for the 2 shared agreed topics ("موضوعين آخرين").
+  return [teamIdx];
+}
 
 const USED_QUESTIONS_STORAGE_KEY = 'jamr_jamrain_used_qids_v1';
 const PLAY_COUNT_STORAGE_KEY = 'jamr_jamrain_play_count_v1';
@@ -96,15 +172,18 @@ const JamrainIllustration: React.FC<{ topic: Topic }> = ({ topic }) => {
 
   if (customImg && !imgError) {
     const isTransparentLogo = customImg.endsWith('.png') && customImg.includes('/assets/jamrain/');
+    const isShareaAlasha = topic.id === 'top_sharea_alasha';
     const isFootballLegends = topic.id === 'top_football_legends';
     return (
       <div
         className={`relative w-full h-full overflow-hidden ${
-          isTransparentLogo
-            ? `bg-gradient-to-br from-[#FFF9EE] via-white to-[#FFF3DF] flex items-center justify-center ${
-                isFootballLegends ? 'p-0' : 'p-1.5 sm:p-2'
-              }`
-            : 'bg-[#FFF3DF]'
+          isShareaAlasha
+            ? 'bg-[#1F1A16] flex items-center justify-center p-2.5 sm:p-3'
+            : isTransparentLogo
+              ? `bg-gradient-to-br from-[#FFF9EE] via-white to-[#FFF3DF] flex items-center justify-center ${
+                  isFootballLegends ? 'p-0' : 'p-1.5 sm:p-2'
+                }`
+              : 'bg-[#FFF3DF]'
         }`}
       >
         <img
@@ -116,7 +195,7 @@ const JamrainIllustration: React.FC<{ topic: Topic }> = ({ topic }) => {
           className={`w-full h-full transition-transform duration-300 ${
             isFootballLegends
               ? 'object-contain scale-[1.38] sm:scale-[1.48] group-hover:scale-[1.52] drop-shadow-xs'
-              : isTransparentLogo
+              : isShareaAlasha || isTransparentLogo
                 ? 'object-contain group-hover:scale-105 drop-shadow-xs'
                 : 'object-cover object-center group-hover:scale-105'
           }`}
@@ -152,35 +231,42 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
   const { mood, bubbleText, reactionKey, triggerReaction } = useCharacterReaction();
   const [phase, setPhase] = useState<'pick_topics' | 'board' | 'victory'>('pick_topics');
 
-  // Teams (must be named explicitly by user before playing)
-  const [team1Name, setTeam1Name] = useState('');
-  const [team2Name, setTeam2Name] = useState('');
-  const [editingTeam, setEditingTeam] = useState<1 | 2 | null>(null);
-  const [editingScoreTeam, setEditingScoreTeam] = useState<1 | 2 | null>(null);
+  // Dynamic teams (2 to 4 teams, every active team must be named explicitly before starting)
+  const [teamCount, setTeamCount] = useState<TeamCount>(2);
+  const [teamNames, setTeamNames] = useState<string[]>(['', '', '', '']);
+  const [teamScores, setTeamScores] = useState<number[]>([0, 0, 0, 0]);
+  const [teamLifelines, setTeamLifelines] = useState<LifelinesState[]>([
+    { friend: true, twoAnswers: true, pit: true },
+    { friend: true, twoAnswers: true, pit: true },
+    { friend: true, twoAnswers: true, pit: true },
+    { friend: true, twoAnswers: true, pit: true },
+  ]);
+  const [editingTeamIdx, setEditingTeamIdx] = useState<number | null>(null);
+  const [editingScoreTeamIdx, setEditingScoreTeamIdx] = useState<number | null>(null);
   const [scoreDraft, setScoreDraft] = useState('');
-  const [team1Score, setTeam1Score] = useState(0);
-  const [team2Score, setTeam2Score] = useState(0);
-  const [activeTurn, setActiveTurn] = useState<1 | 2>(1);
-
-  // Lifelines
-  const [t1Lifelines, setT1Lifelines] = useState<LifelinesState>({ friend: true, twoAnswers: true, pit: true });
-  const [t2Lifelines, setT2Lifelines] = useState<LifelinesState>({ friend: true, twoAnswers: true, pit: true });
+  const [activeTurnIdx, setActiveTurnIdx] = useState(0);
 
   // Difficulty & Play-count offset
   const [difficultyMode, setDifficultyMode] = useState<DifficultyMode>('normal');
   const [playCountOffset, setPlayCountOffset] = useState<number>(() => loadSavedPlayCount());
   const [showQuestionsOffsetModal, setShowQuestionsOffsetModal] = useState(false);
 
-  // Topic picking (3 slots Team 1 + 3 slots Team 2)
-  const [team1Slots, setTeam1Slots] = useState<Array<Topic | null>>([null, null, null]);
-  const [team2Slots, setTeam2Slots] = useState<Array<Topic | null>>([null, null, null]);
-  const [activeSlotPtr, setActiveSlotPtr] = useState<{ team: 1 | 2; index: number }>({ team: 1, index: 0 });
+  // Flat 6-slot topic array shared across the active teams (3+3, 2+2+2, or 2+2+1+1)
+  const [boardTopics, setBoardTopics] = useState<Array<Topic | null>>([
+    null,
+    null,
+    null,
+    null,
+    null,
+    null,
+  ]);
+  const [activeSlotIdx, setActiveSlotIdx] = useState<number>(0);
   const [stagedTopic, setStagedTopic] = useState<Topic | null>(null);
   const [catFilter, setCatFilter] = useState('الكل');
   const [searchQuery, setSearchQuery] = useState('');
 
-  // Board state: keyed by board slot (`slot_${slotIdx}_${points}_${side}`) so swapping a topic deducts played slots on the new topic
-  const [usedTiles, setUsedTiles] = useState<Record<string, 1 | 2 | 'none'>>({});
+  // Board state: keyed by board slot (`slot_${slotIdx}_${points}_${side}`)
+  const [usedTiles, setUsedTiles] = useState<Record<string, number | 'none'>>({});
   const [usedQuestionHistory, setUsedQuestionHistory] = useState<string[]>(() => loadUsedQuestionHistory());
   const [activeTile, setActiveTile] = useState<{
     tileKey: string;
@@ -193,8 +279,18 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
   const [timer, setTimer] = useState(60);
   const [showHint, setShowHint] = useState(false);
   const [hintDeductionNotice, setHintDeductionNotice] = useState<string | null>(null);
-  const [pitActive, setPitActive] = useState(false);
+  const [pitOwnerIdx, setPitOwnerIdx] = useState<number | null>(null);
   const [twoAnswersActive, setTwoAnswersActive] = useState(false);
+
+  const pitActive = pitOwnerIdx !== null;
+
+  const activeTeamIndices = useMemo(
+    () => Array.from({ length: teamCount }, (_, i) => i),
+    [teamCount]
+  );
+
+  const getDisplayTeamName = (idx: number) =>
+    teamNames[idx]?.trim() || FALLBACK_TEAM_LABELS[idx] || `الفريق ${idx + 1}`;
 
   const allQuestions = useMemo(() => {
     const seen = new Set<string>();
@@ -210,22 +306,13 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
 
   const selectedIds = useMemo(() => {
     const ids = new Set<string>();
-    team1Slots.forEach((t) => t && ids.add(t.id));
-    team2Slots.forEach((t) => t && ids.add(t.id));
+    boardTopics.forEach((t) => t && ids.add(t.id));
     return ids;
-  }, [team1Slots, team2Slots]);
+  }, [boardTopics]);
 
-  const allSixPicked = team1Slots.every(Boolean) && team2Slots.every(Boolean);
-  const bothTeamNamesReady = team1Name.trim().length > 0 && team2Name.trim().length > 0;
+  const allSixPicked = boardTopics.every(Boolean);
+  const allTeamNamesReady = activeTeamIndices.every((idx) => teamNames[idx]?.trim().length > 0);
   const isGameInProgress = phase === 'board' || Object.keys(usedTiles).length > 0;
-  const sixSlots = useMemo(
-    () =>
-      [...team1Slots, ...team2Slots].map((topic, slotIdx) => ({
-        slotIdx,
-        topic,
-      })),
-    [team1Slots, team2Slots]
-  );
 
   const filteredTopics = useMemo(() => {
     return topics.filter((t) => {
@@ -237,6 +324,11 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
       return catOk && qOk;
     });
   }, [topics, catFilter, searchQuery]);
+
+  // Keep activeTurnIdx in bounds if teamCount decreases
+  useEffect(() => {
+    if (activeTurnIdx >= teamCount) setActiveTurnIdx(0);
+  }, [teamCount, activeTurnIdx]);
 
   // Persist used question history across games
   useEffect(() => {
@@ -279,36 +371,28 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
     if (!chosen || selectedIds.has(chosen.id)) return;
     SoundFX.playCorrect();
 
-    if (activeSlotPtr.team === 1) {
-      const next = [...team1Slots];
-      next[activeSlotPtr.index] = chosen;
-      setTeam1Slots(next);
-      if (activeSlotPtr.index < 2) {
-        setActiveSlotPtr({ team: 1, index: activeSlotPtr.index + 1 });
-      } else {
-        setActiveSlotPtr({ team: 2, index: 0 });
-      }
-    } else {
-      const next = [...team2Slots];
-      next[activeSlotPtr.index] = chosen;
-      setTeam2Slots(next);
-      if (activeSlotPtr.index < 2) {
-        setActiveSlotPtr({ team: 2, index: activeSlotPtr.index + 1 });
-      }
-    }
+    setBoardTopics((prev) => {
+      const next = [...prev];
+      next[activeSlotIdx] = chosen;
+      // Advance to the next empty slot if any
+      const nextEmptyAfter = next.findIndex((t, i) => i > activeSlotIdx && !t);
+      const firstEmpty = next.findIndex((t) => !t);
+      if (nextEmptyAfter !== -1) setActiveSlotIdx(nextEmptyAfter);
+      else if (firstEmpty !== -1) setActiveSlotIdx(firstEmpty);
+      return next;
+    });
     setStagedTopic(null);
   };
 
   const openTileQuestion = (slotIdx: number, topic: Topic, points: 200 | 400 | 600, side: 'R' | 'L') => {
     const tileKey = `slot_${slotIdx}_${points}_${side}`;
-    if (usedTiles[tileKey]) return;
+    if (usedTiles[tileKey] !== undefined) return;
 
     SoundFX.playTileSelect();
 
     const matchesDifficulty = (q: Question) =>
       difficultyMode === 'legendary' ? q.difficulty === 'legendary' : q.difficulty !== 'legendary';
 
-    // Primary tier pool sorted in natural question order (_1, _2, ..., _20)
     let tierPool = allQuestions.filter(
       (q) => q.topicId === topic.id && Number(q.points) === points && matchesDifficulty(q)
     );
@@ -326,7 +410,6 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
     let workingHistory = usedQuestionHistory;
     let unplayedPool = tierPool.filter((q) => !usedSet.has(q.id));
 
-    // Only reset this tier pool's seen IDs once every question in the pool has been exhausted
     if (unplayedPool.length === 0 && tierPool.length > 0) {
       const tierIds = new Set(tierPool.map((q) => q.id));
       workingHistory = usedQuestionHistory.filter((id) => !tierIds.has(id));
@@ -375,89 +458,88 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
     setTimer(60);
     setShowHint(false);
     setHintDeductionNotice(null);
-    setPitActive(false);
+    setPitOwnerIdx(null);
     setTwoAnswersActive(false);
+  };
+
+  const adjustTeamScore = (teamIdx: number, delta: number) => {
+    SoundFX.playClick();
+    setTeamScores((prev) => prev.map((s, i) => (i === teamIdx ? s + delta : s)));
+  };
+
+  const commitScoreEdit = (teamIdx: number) => {
+    const parsed = Number(scoreDraft.trim());
+    if (Number.isFinite(parsed)) {
+      setTeamScores((prev) => prev.map((s, i) => (i === teamIdx ? Math.round(parsed) : s)));
+    }
+    setEditingScoreTeamIdx(null);
+  };
+
+  const updateTeamName = (teamIdx: number, value: string) => {
+    setTeamNames((prev) => prev.map((n, i) => (i === teamIdx ? value : n)));
   };
 
   const handleRevealHint = () => {
     if (!activeTile || showHint) return;
     const cost = getHintCost(activeTile.points);
     SoundFX.playLifeline();
-    if (activeTurn === 1) {
-      setTeam1Score((s) => s - cost);
-      setHintDeductionNotice(`تم خصم ${cost} نقطة من ${team1Name.trim() || 'الفريق الأول'} مقابل التلميح`);
-    } else {
-      setTeam2Score((s) => s - cost);
-      setHintDeductionNotice(`تم خصم ${cost} نقطة من ${team2Name.trim() || 'الفريق الثاني'} مقابل التلميح`);
-    }
+    adjustTeamScore(activeTurnIdx, -cost);
+    setHintDeductionNotice(`تم خصم ${cost} نقطة من ${getDisplayTeamName(activeTurnIdx)} مقابل التلميح`);
     setShowHint(true);
   };
 
-  const adjustTeamScore = (team: 1 | 2, delta: number) => {
-    SoundFX.playClick();
-    if (team === 1) {
-      setTeam1Score((s) => s + delta);
-    } else {
-      setTeam2Score((s) => s + delta);
-    }
-  };
-
-  const commitScoreEdit = (team: 1 | 2) => {
-    const parsed = Number(scoreDraft.trim());
-    if (Number.isFinite(parsed)) {
-      if (team === 1) setTeam1Score(Math.round(parsed));
-      else setTeam2Score(Math.round(parsed));
-    }
-    setEditingScoreTeam(null);
-  };
-
-  const resolveQuestion = (winner: 1 | 2 | 'none') => {
+  const resolveQuestion = (winnerIdx: number | 'none') => {
     if (!activeTile) return;
     const pts = activeTile.points;
-    if (winner === 1) {
-      SoundFX.playCorrect();
-      triggerReaction('win', `نقاط لـ ${team1Name}!`, 2400);
-      if (pitActive) {
-        setTeam1Score((s) => s + pts * 2);
-        setTeam2Score((s) => Math.max(0, s - pts));
-      } else {
-        setTeam1Score((s) => s + pts);
-      }
-    } else if (winner === 2) {
-      SoundFX.playCorrect();
-      triggerReaction('win', `نقاط لـ ${team2Name}!`, 2400);
-      if (pitActive) {
-        setTeam2Score((s) => s + pts * 2);
-        setTeam1Score((s) => Math.max(0, s - pts));
-      } else {
-        setTeam2Score((s) => s + pts);
-      }
-    } else {
+
+    if (winnerIdx === 'none') {
       SoundFX.playWrong();
       triggerReaction('lose', 'راحت عليكم!', 2200);
+    } else {
+      SoundFX.playCorrect();
+      triggerReaction('win', `نقاط لـ ${getDisplayTeamName(winnerIdx)}!`, 2400);
+      setTeamScores((prev) =>
+        prev.map((s, i) => {
+          if (i === winnerIdx) {
+            return s + (pitOwnerIdx !== null ? pts * 2 : pts);
+          }
+          if (pitOwnerIdx !== null) {
+            if (teamCount === 2) {
+              return Math.max(0, s - pts);
+            }
+            if (i === pitOwnerIdx && winnerIdx !== pitOwnerIdx) {
+              return Math.max(0, s - pts);
+            }
+          }
+          return s;
+        })
+      );
     }
 
-    setUsedTiles((prev) => ({ ...prev, [activeTile.tileKey]: winner }));
+    setUsedTiles((prev) => ({ ...prev, [activeTile.tileKey]: winnerIdx }));
     setActiveTile(null);
-    setActiveTurn((t) => (t === 1 ? 2 : 1));
+    setActiveTurnIdx((t) => (t + 1) % teamCount);
   };
 
   const useLifeline = (type: keyof LifelinesState) => {
-    const current = activeTurn === 1 ? t1Lifelines : t2Lifelines;
-    if (!current[type]) return;
+    const current = teamLifelines[activeTurnIdx];
+    if (!current || !current[type]) return;
     SoundFX.playLifeline();
-    if (activeTurn === 1) {
-      setT1Lifelines((prev) => ({ ...prev, [type]: false }));
-    } else {
-      setT2Lifelines((prev) => ({ ...prev, [type]: false }));
-    }
+    setTeamLifelines((prev) =>
+      prev.map((ll, i) => (i === activeTurnIdx ? { ...ll, [type]: false } : ll))
+    );
 
     if (type === 'friend') setTimer((t) => t + 30);
     if (type === 'twoAnswers') setTwoAnswersActive(true);
-    if (type === 'pit') setPitActive(true);
+    if (type === 'pit') setPitOwnerIdx(activeTurnIdx);
   };
 
-  const activeLifelines = activeTurn === 1 ? t1Lifelines : t2Lifelines;
+  const activeLifelines = teamLifelines[activeTurnIdx] || {
+    friend: false,
+    twoAnswers: false,
+    pit: false,
+  };
+
   const playCountChoices = [
     { count: 0, label: 'المرة الأولى (0)', sub: 'السؤال 1 و 2' },
     { count: 1, label: 'مرة واحدة (1)', sub: 'السؤال 3 و 4' },
@@ -475,6 +557,20 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
       `تلميح عام: ركّز على أشهر معالم وتفاصيل "${activeTile.topic.name}".`
     : '';
 
+  const rankedTeams = useMemo(() => {
+    return activeTeamIndices
+      .map((idx) => ({
+        idx,
+        name: getDisplayTeamName(idx),
+        score: teamScores[idx] ?? 0,
+        palette: TEAM_PALETTES[idx],
+      }))
+      .sort((a, b) => b.score - a.score);
+  }, [activeTeamIndices, teamNames, teamScores]);
+
+  const topScore = rankedTeams[0]?.score ?? 0;
+  const tiedTopTeams = rankedTeams.filter((t) => t.score === topScore);
+
   return (
     <div className="fixed inset-0 z-40 w-full h-screen bg-[#FFFBF5] text-[#24141D] flex flex-col justify-between overflow-hidden">
       {/* TOP BAR (Logo Flame Gradient Header) */}
@@ -488,7 +584,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
             className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl bg-white/20 hover:bg-white/30 text-white font-black flex items-center justify-center cursor-pointer shrink-0"
             title="خروج"
           >
-            ✕
+            <X className="w-4 h-4" />
           </button>
           <div className="hidden sm:block">
             <CharacterAvatar
@@ -503,7 +599,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
           <h1 className="text-base sm:text-xl font-black text-white tracking-wide truncate">جَمْرَيْن</h1>
         </div>
 
-        {/* Center Controls: المواضيع + تغيير الأسئلة + مستوى الصعوبة */}
+        {/* Center Controls */}
         <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap justify-center">
           <button
             onClick={() => {
@@ -574,11 +670,11 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
         <button
           onClick={() => {
             SoundFX.playClick();
-            setActiveTurn((t) => (t === 1 ? 2 : 1));
+            setActiveTurnIdx((t) => (t + 1) % teamCount);
           }}
           className="px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-[#24141D] text-white text-[11px] sm:text-xs font-black shadow cursor-pointer shrink-0 max-w-[140px] truncate"
         >
-          دور: {activeTurn === 1 ? team1Name.trim() || 'الأول' : team2Name.trim() || 'الثاني'}
+          دور: {getDisplayTeamName(activeTurnIdx)}
         </button>
       </div>
 
@@ -598,169 +694,261 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
                 <span>
                   تم لعب {Object.keys(usedTiles).length} من أصل 36 سؤالاً — إذا بدّلت أي موضوع الآن فستُخصم الأسئلة التي سبق لعبها في نفس الخانة تلقائياً من الموضوع الجديد.
                 </span>
-                {allSixPicked && bothTeamNamesReady && (
+                {allSixPicked && allTeamNamesReady && (
                   <button
                     onClick={() => {
                       SoundFX.playClick();
                       setPhase('board');
                     }}
-                    className="px-4 py-1.5 rounded-xl bg-[#FF6B00] text-white font-black cursor-pointer"
+                    className="px-4 py-1.5 rounded-xl bg-[#FF6B00] text-white font-black cursor-pointer inline-flex items-center gap-1"
                   >
-                    العودة للوحة اللعب ➔
+                    <span>العودة للوحة اللعب</span>
+                    <ChevronLeft className="w-4 h-4" />
                   </button>
                 )}
               </div>
             )}
 
-            {/* Pre-game Difficulty Mode Selector (locked once tiles are played) */}
-            <div className="rounded-2xl bg-white border-2 border-amber-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
-              <div className="flex items-center gap-2">
-                {Object.keys(usedTiles).length > 0 ? (
-                  <Lock className="w-4 h-4 text-[#D9480F] shrink-0" />
-                ) : (
-                  <Flame className="w-4 h-4 text-[#FF6B00] shrink-0" />
-                )}
-                <div>
-                  <div className="text-xs sm:text-sm font-black text-[#24141D]">مستوى الصعوبة</div>
-                  <div className="text-[11px] font-bold text-[#6B4F5E]">
-                    {Object.keys(usedTiles).length > 0
-                      ? 'تم قفل المستوى أثناء المباراة الحالية — يمكنك تغييره عند بدء مباراة جديدة.'
-                      : 'اختر المستوى قبل بدء اللعب (لا يمكن تعديله بعد بدء المباراة).'}
+            {/* Pre-game Setup Bar: Team Count (2 / 3 / 4) + Difficulty Mode */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {/* Team Count Selector */}
+              <div className="rounded-2xl bg-white border-2 border-amber-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+                <div className="flex items-center gap-2">
+                  <Users className="w-4 h-4 text-[#FF6B00] shrink-0" />
+                  <div>
+                    <div className="text-xs sm:text-sm font-black text-[#24141D]">عدد الفرق</div>
+                    <div className="text-[11px] font-bold text-[#6B4F5E]">
+                      اختر من فريقين حتى 4 فرق
+                    </div>
                   </div>
                 </div>
+                <div className="flex items-center gap-1.5">
+                  {([2, 3, 4] as TeamCount[]).map((cnt) => (
+                    <button
+                      key={cnt}
+                      disabled={Object.keys(usedTiles).length > 0}
+                      onClick={() => {
+                        SoundFX.playClick();
+                        setTeamCount(cnt);
+                        setActiveSlotIdx(0);
+                      }}
+                      className={`px-3.5 py-2 rounded-xl text-xs font-black border-2 transition-all tabular-nums ${
+                        teamCount === cnt
+                          ? 'bg-[#FF6B00] text-white border-[#FF6B00] shadow-sm'
+                          : 'bg-[#FFF8EE] text-[#4A3240] border-amber-200 hover:bg-amber-100'
+                      } disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer`}
+                    >
+                      {cnt === 2 ? 'فريقان' : `${cnt} فرق`}
+                    </button>
+                  ))}
+                </div>
               </div>
-              <div className="flex items-center gap-2">
-                <button
-                  disabled={Object.keys(usedTiles).length > 0}
-                  onClick={() => {
-                    SoundFX.playClick();
-                    setDifficultyMode('normal');
-                  }}
-                  className={`px-4 py-2 rounded-xl text-xs font-black border-2 transition-all ${
-                    difficultyMode === 'normal'
-                      ? 'bg-[#FF6B00] text-white border-[#FF6B00] shadow-sm'
-                      : 'bg-[#FFF8EE] text-[#4A3240] border-amber-200 hover:bg-amber-100'
-                  } disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer`}
-                >
-                  عادي
-                </button>
-                <button
-                  disabled={Object.keys(usedTiles).length > 0}
-                  onClick={() => {
-                    SoundFX.playClick();
-                    setDifficultyMode('legendary');
-                  }}
-                  className={`px-4 py-2 rounded-xl text-xs font-black border-2 transition-all inline-flex items-center gap-1 ${
-                    difficultyMode === 'legendary'
-                      ? 'bg-[#24141D] text-[#FFB703] border-[#FFB703] shadow-sm'
-                      : 'bg-[#FFF8EE] text-[#4A3240] border-amber-200 hover:bg-amber-100'
-                  } disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer`}
-                >
-                  <Flame className="w-3.5 h-3.5" />
-                  <span>أسطوري ×5</span>
-                </button>
+
+              {/* Difficulty Mode Selector */}
+              <div className="rounded-2xl bg-white border-2 border-amber-200 px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-sm">
+                <div className="flex items-center gap-2">
+                  {Object.keys(usedTiles).length > 0 ? (
+                    <Lock className="w-4 h-4 text-[#D9480F] shrink-0" />
+                  ) : (
+                    <Flame className="w-4 h-4 text-[#FF6B00] shrink-0" />
+                  )}
+                  <div>
+                    <div className="text-xs sm:text-sm font-black text-[#24141D]">مستوى الصعوبة</div>
+                    <div className="text-[11px] font-bold text-[#6B4F5E]">
+                      {Object.keys(usedTiles).length > 0
+                        ? 'مقفل أثناء المباراة الحالية'
+                        : 'يُحدد قبل بدء المباراة'}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    disabled={Object.keys(usedTiles).length > 0}
+                    onClick={() => {
+                      SoundFX.playClick();
+                      setDifficultyMode('normal');
+                    }}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-black border-2 transition-all ${
+                      difficultyMode === 'normal'
+                        ? 'bg-[#FF6B00] text-white border-[#FF6B00] shadow-sm'
+                        : 'bg-[#FFF8EE] text-[#4A3240] border-amber-200 hover:bg-amber-100'
+                    } disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer`}
+                  >
+                    عادي
+                  </button>
+                  <button
+                    disabled={Object.keys(usedTiles).length > 0}
+                    onClick={() => {
+                      SoundFX.playClick();
+                      setDifficultyMode('legendary');
+                    }}
+                    className={`px-3.5 py-2 rounded-xl text-xs font-black border-2 transition-all inline-flex items-center gap-1 ${
+                      difficultyMode === 'legendary'
+                        ? 'bg-[#24141D] text-[#FFB703] border-[#FFB703] shadow-sm'
+                        : 'bg-[#FFF8EE] text-[#4A3240] border-amber-200 hover:bg-amber-100'
+                    } disabled:opacity-55 disabled:cursor-not-allowed cursor-pointer`}
+                  >
+                    <Flame className="w-3.5 h-3.5" />
+                    <span>أسطوري ×5</span>
+                  </button>
+                </div>
               </div>
             </div>
 
-            {/* 6 Topic Slots + Mandatory Team Names */}
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              {[
-                {
-                  team: 1 as const,
-                  name: team1Name,
-                  setName: setTeam1Name,
-                  fallbackLabel: 'الفريق الأول',
-                  placeholder: 'اكتب اسم الفريق الأول...',
-                  slots: team1Slots,
-                  color: 'border-[#FFB703] bg-[#FFF8EE]',
-                },
-                {
-                  team: 2 as const,
-                  name: team2Name,
-                  setName: setTeam2Name,
-                  fallbackLabel: 'الفريق الثاني',
-                  placeholder: 'اكتب اسم الفريق الثاني...',
-                  slots: team2Slots,
-                  color: 'border-[#0D9488] bg-[#F0FDFA]',
-                },
-              ].map((grp) => (
-                <div key={grp.team} className={`rounded-2xl border-2 ${grp.color} p-4 space-y-3 shadow-sm`}>
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <label className="font-black text-[#24141D] text-xs sm:text-sm">
-                        اسم {grp.fallbackLabel} (مطلوب قبل البدء):
-                      </label>
-                      <span className="text-xs font-bold text-[#6B4F5E] tabular-nums">
-                        المواضيع: {grp.slots.filter(Boolean).length}/3
-                      </span>
+            {/* Dynamic Teams (2..4) with Mandatory Names & Allocated Topic Slots (Total 6) */}
+            <div className={`grid grid-cols-1 ${teamCount === 2 ? 'lg:grid-cols-2' : teamCount === 3 ? 'lg:grid-cols-3' : 'sm:grid-cols-2 lg:grid-cols-4'} gap-3.5`}>
+              {activeTeamIndices.map((teamIdx) => {
+                const palette = TEAM_PALETTES[teamIdx];
+                const slotIndices = getSlotIndicesForTeam(teamCount, teamIdx);
+                const pickedCount = slotIndices.filter((si) => Boolean(boardTopics[si])).length;
+                const fallback = FALLBACK_TEAM_LABELS[teamIdx];
+                return (
+                  <div
+                    key={teamIdx}
+                    className={`rounded-2xl border-2 ${palette.cardBorder} ${palette.cardBg} p-3.5 space-y-3 shadow-sm`}
+                  >
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="font-black text-[#24141D] text-xs sm:text-sm truncate">
+                          اسم {fallback} (مطلوب):
+                        </label>
+                        <span className="text-xs font-bold text-[#6B4F5E] tabular-nums shrink-0">
+                          {pickedCount}/{slotIndices.length}
+                        </span>
+                      </div>
+                      <input
+                        type="text"
+                        maxLength={24}
+                        value={teamNames[teamIdx]}
+                        onChange={(e) => updateTeamName(teamIdx, e.target.value)}
+                        placeholder={`اكتب اسم ${fallback}...`}
+                        className={`w-full rounded-xl bg-white border-2 px-3 py-2 text-sm font-black text-[#24141D] focus:outline-none transition-colors ${
+                          teamNames[teamIdx]?.trim()
+                            ? 'border-emerald-500'
+                            : 'border-rose-300 focus:border-[#FF6B00]'
+                        }`}
+                      />
                     </div>
-                    <input
-                      type="text"
-                      maxLength={24}
-                      value={grp.name}
-                      onChange={(e) => grp.setName(e.target.value)}
-                      placeholder={grp.placeholder}
-                      className={`w-full rounded-xl bg-white border-2 px-3.5 py-2 text-sm font-black text-[#24141D] focus:outline-none transition-colors ${
-                        grp.name.trim()
-                          ? 'border-emerald-500'
-                          : 'border-rose-300 focus:border-[#FF6B00]'
-                      }`}
-                    />
-                  </div>
-                  <div className="flex items-center justify-between text-xs font-bold text-[#6B4F5E]">
-                    <span>مواضيع {grp.name.trim() || grp.fallbackLabel} (3 مواضيع)</span>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    {grp.slots.map((slot, idx) => {
-                      const isCurrent = activeSlotPtr.team === grp.team && activeSlotPtr.index === idx;
-                      return (
-                        <button
-                          key={idx}
-                          onClick={() => {
-                            if (slot) {
-                              if (grp.team === 1) {
-                                const n = [...team1Slots];
-                                n[idx] = null;
-                                setTeam1Slots(n);
-                              } else {
-                                const n = [...team2Slots];
-                                n[idx] = null;
-                                setTeam2Slots(n);
+                    <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${slotIndices.length}, minmax(0, 1fr))` }}>
+                      {slotIndices.map((globalIdx, localIdx) => {
+                        const slot = boardTopics[globalIdx];
+                        const isCurrent = activeSlotIdx === globalIdx;
+                        return (
+                          <button
+                            key={globalIdx}
+                            onClick={() => {
+                              if (slot) {
+                                setBoardTopics((prev) => {
+                                  const next = [...prev];
+                                  next[globalIdx] = null;
+                                  return next;
+                                });
                               }
-                            }
-                            setActiveSlotPtr({ team: grp.team, index: idx });
-                          }}
-                          className={`p-2 rounded-xl border-2 text-center text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                            isCurrent
-                              ? 'border-[#FF6B00] bg-white text-[#FF6B00] shadow-sm'
-                              : slot
-                                ? 'border-[#10B981] bg-emerald-50 text-[#047857]'
-                                : 'border-amber-200 bg-white text-[#6B4F5E]'
-                          }`}
-                        >
-                          {slot ? (
-                            <>
-                              {(slot.customImage || slot.coverImage) && (
-                                <img
-                                  src={slot.customImage || slot.coverImage}
-                                  alt={slot.name}
-                                  className={`w-6 h-5 rounded object-contain bg-white/80 shrink-0 border border-emerald-300 ${
-                                    slot.id === 'top_football_legends' ? 'scale-125' : ''
-                                  }`}
-                                />
-                              )}
-                              <span className="truncate">{slot.name}</span>
-                            </>
-                          ) : (
-                            `خانة ${idx + 1}`
-                          )}
-                        </button>
-                      );
-                    })}
+                              setActiveSlotIdx(globalIdx);
+                            }}
+                            className={`p-2 rounded-xl border-2 text-center text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-1 min-w-0 ${
+                              isCurrent
+                                ? 'border-[#FF6B00] bg-white text-[#FF6B00] shadow-sm'
+                                : slot
+                                  ? 'border-[#10B981] bg-emerald-50 text-[#047857]'
+                                  : 'border-amber-200 bg-white text-[#6B4F5E]'
+                            }`}
+                          >
+                            {slot ? (
+                              <>
+                                {(slot.customImage || slot.coverImage) && (
+                                  <img
+                                    src={slot.customImage || slot.coverImage}
+                                    alt={slot.name}
+                                    className={`w-5 h-5 rounded object-contain shrink-0 border border-emerald-300 ${
+                                      slot.id === 'top_sharea_alasha'
+                                        ? 'bg-[#1F1A16] p-0.5'
+                                        : 'bg-white/80'
+                                    } ${slot.id === 'top_football_legends' ? 'scale-125' : ''}`}
+                                  />
+                                )}
+                                <span className="truncate">{slot.name}</span>
+                              </>
+                            ) : (
+                              `موضوع ${localIdx + 1}`
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
+
+            {/* Dedicated Shared Card for 4-Team Mode: 2 Agreed Topics ("موضوعين آخرين") */}
+            {teamCount === 4 && (
+              <div className="rounded-2xl border-2 border-amber-400 bg-gradient-to-l from-[#FFF8EE] via-[#FFFBF5] to-[#FFF3DF] p-3.5 sm:p-4 space-y-3 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Users className="w-4 h-4 text-[#D9480F] shrink-0" />
+                    <div>
+                      <div className="font-black text-[#24141D] text-xs sm:text-sm">
+                        موضوعين آخرين (يتفق عليها الجميع)
+                      </div>
+                      <div className="text-[11px] font-bold text-[#6B4F5E]">
+                        كل فريق يختار موضوعاً واحداً، وهذان الموضوعان مشتركان باتفاق الفرق الأربعة
+                      </div>
+                    </div>
+                  </div>
+                  <span className="text-xs font-black text-[#D9480F] bg-white border border-amber-300 px-2.5 py-1 rounded-lg tabular-nums shrink-0">
+                    {[4, 5].filter((si) => Boolean(boardTopics[si])).length}/2
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  {([4, 5] as const).map((globalIdx, localIdx) => {
+                    const slot = boardTopics[globalIdx];
+                    const isCurrent = activeSlotIdx === globalIdx;
+                    return (
+                      <button
+                        key={globalIdx}
+                        onClick={() => {
+                          if (slot) {
+                            setBoardTopics((prev) => {
+                              const next = [...prev];
+                              next[globalIdx] = null;
+                              return next;
+                            });
+                          }
+                          setActiveSlotIdx(globalIdx);
+                        }}
+                        className={`p-2.5 rounded-xl border-2 text-center text-xs sm:text-sm font-black transition-all cursor-pointer flex items-center justify-center gap-1.5 min-w-0 ${
+                          isCurrent
+                            ? 'border-[#FF6B00] bg-white text-[#FF6B00] shadow-sm ring-2 ring-[#FFB703]/30'
+                            : slot
+                              ? 'border-[#10B981] bg-emerald-50 text-[#047857]'
+                              : 'border-amber-300 bg-white text-[#6B4F5E] hover:border-[#FF6B00]'
+                        }`}
+                      >
+                        {slot ? (
+                          <>
+                            {(slot.customImage || slot.coverImage) && (
+                              <img
+                                src={slot.customImage || slot.coverImage}
+                                alt={slot.name}
+                                className={`w-5 h-5 rounded object-contain shrink-0 border border-emerald-300 ${
+                                  slot.id === 'top_sharea_alasha'
+                                    ? 'bg-[#1F1A16] p-0.5'
+                                    : 'bg-white/80'
+                                } ${slot.id === 'top_football_legends' ? 'scale-125' : ''}`}
+                              />
+                            )}
+                            <span className="truncate">{slot.name}</span>
+                          </>
+                        ) : (
+                          `موضوع مشترك ${localIdx + 1}`
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Category Filters + Instant Search */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
@@ -795,7 +983,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
               </div>
             </div>
 
-            {/* Topics Comic Card Grid */}
+            {/* Topics Card Grid */}
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3.5">
               {filteredTopics.map((topic) => {
                 const isPicked = selectedIds.has(topic.id);
@@ -833,7 +1021,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
                         className="absolute top-2 left-2 px-3 py-1 rounded-lg bg-[#10B981] text-white font-black text-xs shadow-lg flex items-center gap-1 cursor-pointer"
                       >
                         <Check className="w-3.5 h-3.5" />
-                        <span>صح ✓</span>
+                        <span>تأكيد</span>
                       </button>
                     )}
                   </div>
@@ -849,28 +1037,28 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
                   className="pointer-events-auto px-6 py-3.5 rounded-full bg-[#10B981] hover:bg-emerald-600 text-white font-black text-sm shadow-xl flex items-center gap-2 cursor-pointer"
                 >
                   <Check className="w-5 h-5" />
-                  <span>صح ✓ تأكيد "{stagedTopic.name}"</span>
+                  <span>تأكيد &quot;{stagedTopic.name}&quot;</span>
                 </button>
               )}
               {allSixPicked && (
                 <button
-                  disabled={!bothTeamNamesReady}
+                  disabled={!allTeamNamesReady}
                   onClick={() => {
-                    if (!bothTeamNamesReady) return;
+                    if (!allTeamNamesReady) return;
                     SoundFX.playTileSelect();
                     setPhase('board');
                   }}
                   className={`pointer-events-auto px-8 py-3.5 rounded-full font-black text-base shadow-xl transition-all ${
-                    bothTeamNamesReady
+                    allTeamNamesReady
                       ? 'bg-gradient-to-l from-[#FFB703] to-[#FF6B00] text-white cursor-pointer'
                       : 'bg-slate-200 text-slate-600 border-2 border-rose-300 cursor-not-allowed'
                   }`}
                 >
-                  {bothTeamNamesReady
+                  {allTeamNamesReady
                     ? Object.keys(usedTiles).length > 0
                       ? 'متابعة لوحة اللعب'
                       : 'ابدأ لوحة الـ 36 سؤال'
-                    : 'سمّ الفريقين أولاً لبدء اللعب'}
+                    : 'سمّ جميع الفرق أولاً لبدء اللعب'}
                 </button>
               )}
             </div>
@@ -881,7 +1069,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
         {phase === 'board' && (
           <div className="max-w-7xl w-full mx-auto flex-1 min-h-0 flex flex-col">
             <div className="flex-1 min-h-0 grid grid-cols-2 grid-rows-3 md:grid-cols-3 md:grid-rows-2 gap-1.5 sm:gap-2.5 lg:gap-4">
-              {sixSlots.map(({ slotIdx, topic }) => {
+              {boardTopics.map((topic, slotIdx) => {
                 if (!topic) return null;
                 return (
                   <div
@@ -892,11 +1080,11 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
                     <div className="flex flex-col justify-between gap-1 sm:gap-1.5 w-10 sm:w-12 lg:w-14 shrink-0 min-h-0">
                       {([200, 400, 600] as const).map((pts) => {
                         const key = `slot_${slotIdx}_${pts}_R`;
-                        const used = usedTiles[key];
+                        const used = usedTiles[key] !== undefined;
                         return (
                           <button
                             key={key}
-                            disabled={Boolean(used)}
+                            disabled={used}
                             onClick={() => openTileQuestion(slotIdx, topic, pts, 'R')}
                             className={`flex-1 min-h-0 rounded-lg sm:rounded-xl font-black text-[11px] sm:text-xs lg:text-sm tabular-nums transition-all cursor-pointer flex items-center justify-center ${
                               used
@@ -926,11 +1114,11 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
                     <div className="flex flex-col justify-between gap-1 sm:gap-1.5 w-10 sm:w-12 lg:w-14 shrink-0 min-h-0">
                       {([200, 400, 600] as const).map((pts) => {
                         const key = `slot_${slotIdx}_${pts}_L`;
-                        const used = usedTiles[key];
+                        const used = usedTiles[key] !== undefined;
                         return (
                           <button
                             key={key}
-                            disabled={Boolean(used)}
+                            disabled={used}
                             onClick={() => openTileQuestion(slotIdx, topic, pts, 'L')}
                             className={`flex-1 min-h-0 rounded-lg sm:rounded-xl font-black text-[11px] sm:text-xs lg:text-sm tabular-nums transition-all cursor-pointer flex items-center justify-center ${
                               used
@@ -950,32 +1138,44 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
           </div>
         )}
 
-        {/* VICTORY SCREEN */}
+        {/* VICTORY SCREEN (Ranked Podium for 2-4 Teams) */}
         {phase === 'victory' && (
-          <div className="max-w-xl mx-auto mt-10 rounded-3xl bg-white border-2 border-[#FFB703] p-8 text-center space-y-6 shadow-xl">
+          <div className="max-w-2xl mx-auto mt-10 rounded-3xl bg-white border-2 border-[#FFB703] p-8 text-center space-y-6 shadow-xl">
             <Trophy className="w-16 h-16 text-[#FFB703] mx-auto" />
             <h2 className="text-3xl font-black text-[#24141D]">
-              {team1Score === team2Score
-                ? 'تعادل ملحمي بين الفريقين!'
-                : `الفائز: ${team1Score > team2Score ? team1Name : team2Name}`}
+              {tiedTopTeams.length > 1
+                ? `تعادل في الصدارة: ${tiedTopTeams.map((t) => t.name).join(' و ')}`
+                : `الفائز: ${rankedTeams[0]?.name}`}
             </h2>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="p-4 rounded-2xl bg-[#FFF8EE] border border-amber-300">
-                <div className="text-sm font-bold text-[#D9480F]">{team1Name}</div>
-                <div className="text-3xl font-black text-[#24141D] tabular-nums mt-1">{team1Score}</div>
-              </div>
-              <div className="p-4 rounded-2xl bg-[#F0FDFA] border border-teal-300">
-                <div className="text-sm font-bold text-[#0F766E]">{team2Name}</div>
-                <div className="text-3xl font-black text-[#24141D] tabular-nums mt-1">{team2Score}</div>
-              </div>
+            <div className={`grid grid-cols-1 ${teamCount === 2 ? 'sm:grid-cols-2' : 'sm:grid-cols-2'} gap-3.5`}>
+              {rankedTeams.map((t, rankIdx) => (
+                <div
+                  key={t.idx}
+                  className={`p-4 rounded-2xl border-2 ${t.palette.cardBg} ${t.palette.cardBorder} flex items-center justify-between gap-3`}
+                >
+                  <div className="text-right min-w-0">
+                    <div className="text-[11px] font-bold text-[#6B4F5E]">المركز {rankIdx + 1}</div>
+                    <div className={`text-base font-black truncate ${t.palette.badgeText}`}>
+                      {t.name}
+                    </div>
+                  </div>
+                  <div className="text-3xl font-black text-[#24141D] tabular-nums shrink-0">
+                    {t.score}
+                  </div>
+                </div>
+              ))}
             </div>
             <button
               onClick={() => {
                 setUsedTiles({});
-                setTeam1Score(0);
-                setTeam2Score(0);
-                setT1Lifelines({ friend: true, twoAnswers: true, pit: true });
-                setT2Lifelines({ friend: true, twoAnswers: true, pit: true });
+                setTeamScores([0, 0, 0, 0]);
+                setTeamLifelines([
+                  { friend: true, twoAnswers: true, pit: true },
+                  { friend: true, twoAnswers: true, pit: true },
+                  { friend: true, twoAnswers: true, pit: true },
+                  { friend: true, twoAnswers: true, pit: true },
+                ]);
+                setActiveTurnIdx(0);
                 setPhase('pick_topics');
               }}
               className="px-8 py-3.5 rounded-2xl bg-gradient-to-l from-[#FF6B00] to-[#FFB703] text-white font-black text-base inline-flex items-center gap-2 cursor-pointer"
@@ -987,102 +1187,104 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
         )}
       </div>
 
-      {/* BOTTOM SCORE BAR WITH FULL SCORE EDITING */}
-      <div className="bg-white border-t-2 border-amber-200 px-2.5 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2 shrink-0 shadow-[0_-6px_20px_rgba(36,20,29,0.06)]">
-        {[
-          { num: 1 as const, name: team1Name, setName: setTeam1Name, fallback: 'الفريق الأول', score: team1Score },
-          { num: 2 as const, name: team2Name, setName: setTeam2Name, fallback: 'الفريق الثاني', score: team2Score },
-        ].map((t) => (
-          <div
-            key={t.num}
-            className={`flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-xl border transition-all ${
-              activeTurn === t.num
-                ? 'bg-gradient-to-l from-[#FF6B00] to-[#E62E1B] text-white border-[#FF6B00] shadow-md'
-                : 'bg-[#FFF8EE] text-[#24141D] border-amber-200'
-            }`}
-          >
-            {/* Team Name (click to rename) */}
-            {editingTeam === t.num ? (
-              <input
-                type="text"
-                autoFocus
-                maxLength={24}
-                value={t.name}
-                onChange={(e) => t.setName(e.target.value)}
-                onBlur={() => setEditingTeam(null)}
-                onKeyDown={(e) => e.key === 'Enter' && setEditingTeam(null)}
-                placeholder="اسم الفريق..."
-                className="w-28 sm:w-36 rounded-lg bg-white border border-[#FF6B00] px-2 py-0.5 text-xs sm:text-sm font-black text-[#24141D]"
-              />
-            ) : (
-              <button
-                onClick={() => setEditingTeam(t.num)}
-                className="font-black text-xs sm:text-sm flex items-center gap-1 cursor-pointer max-w-[110px] sm:max-w-[160px] truncate"
-                title="تعديل اسم الفريق"
-              >
-                <span className="truncate">{t.name.trim() || t.fallback}</span>
-                <Pencil className="w-3 h-3 opacity-70 shrink-0" />
-              </button>
-            )}
-
-            {/* Quick -50 */}
-            <button
-              onClick={() => adjustTeamScore(t.num, -50)}
-              className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg font-black text-xs flex items-center justify-center cursor-pointer ${
-                activeTurn === t.num
-                  ? 'bg-black/20 hover:bg-black/35 text-white'
-                  : 'bg-white hover:bg-rose-50 text-rose-600 border border-amber-200'
+      {/* BOTTOM SCORE BAR (Dynamic 2..4 Teams with Full Score Editing) */}
+      <div className="bg-white border-t-2 border-amber-200 px-2 sm:px-4 py-2 flex flex-wrap items-center justify-center sm:justify-between gap-1.5 sm:gap-2 shrink-0 shadow-[0_-6px_20px_rgba(36,20,29,0.06)]">
+        {activeTeamIndices.map((idx) => {
+          const palette = TEAM_PALETTES[idx];
+          const isTurn = activeTurnIdx === idx;
+          const score = teamScores[idx] ?? 0;
+          return (
+            <div
+              key={idx}
+              className={`flex items-center gap-1 sm:gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-xl border-2 transition-all ${
+                isTurn
+                  ? `${palette.accentBg} text-white border-transparent shadow-md`
+                  : `${palette.cardBg} text-[#24141D] ${palette.cardBorder}`
               }`}
-              title="خصم 50 نقطة"
             >
-              <Minus className="w-3 h-3" />
-            </button>
+              {/* Team Name (click to rename) */}
+              {editingTeamIdx === idx ? (
+                <input
+                  type="text"
+                  autoFocus
+                  maxLength={24}
+                  value={teamNames[idx]}
+                  onChange={(e) => updateTeamName(idx, e.target.value)}
+                  onBlur={() => setEditingTeamIdx(null)}
+                  onKeyDown={(e) => e.key === 'Enter' && setEditingTeamIdx(null)}
+                  placeholder="اسم الفريق..."
+                  className="w-24 sm:w-32 rounded-lg bg-white border border-[#FF6B00] px-2 py-0.5 text-xs font-black text-[#24141D]"
+                />
+              ) : (
+                <button
+                  onClick={() => setEditingTeamIdx(idx)}
+                  className="font-black text-[11px] sm:text-xs flex items-center gap-1 cursor-pointer max-w-[90px] sm:max-w-[130px] truncate"
+                  title="تعديل اسم الفريق"
+                >
+                  <span className="truncate">{getDisplayTeamName(idx)}</span>
+                  <Pencil className="w-3 h-3 opacity-70 shrink-0" />
+                </button>
+              )}
 
-            {/* Editable Numeric Score */}
-            {editingScoreTeam === t.num ? (
-              <input
-                type="number"
-                autoFocus
-                value={scoreDraft}
-                onChange={(e) => setScoreDraft(e.target.value)}
-                onBlur={() => commitScoreEdit(t.num)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') commitScoreEdit(t.num);
-                  if (e.key === 'Escape') setEditingScoreTeam(null);
-                }}
-                className="w-16 sm:w-20 rounded-lg bg-white border border-[#FF6B00] px-1.5 py-0.5 text-center text-xs sm:text-sm font-black text-[#24141D] tabular-nums"
-              />
-            ) : (
+              {/* Quick -50 */}
               <button
-                onClick={() => {
-                  setScoreDraft(String(t.score));
-                  setEditingScoreTeam(t.num);
-                }}
-                className={`px-2 sm:px-2.5 py-0.5 rounded-lg font-black text-xs sm:text-sm tabular-nums cursor-pointer ${
-                  activeTurn === t.num
-                    ? 'bg-black/25 hover:bg-black/40 text-white'
-                    : 'bg-white hover:bg-amber-50 text-[#D9480F] border border-amber-200'
+                onClick={() => adjustTeamScore(idx, -50)}
+                className={`w-6 h-6 rounded-lg font-black text-xs flex items-center justify-center cursor-pointer ${
+                  isTurn
+                    ? 'bg-black/20 hover:bg-black/35 text-white'
+                    : 'bg-white hover:bg-rose-50 text-rose-600 border border-amber-200'
                 }`}
-                title="اضغط لتعديل النقاط يدوياً"
+                title="خصم 50 نقطة"
               >
-                {t.score}
+                <Minus className="w-3 h-3" />
               </button>
-            )}
 
-            {/* Quick +50 */}
-            <button
-              onClick={() => adjustTeamScore(t.num, 50)}
-              className={`w-6 h-6 sm:w-7 sm:h-7 rounded-lg font-black text-xs flex items-center justify-center cursor-pointer ${
-                activeTurn === t.num
-                  ? 'bg-black/20 hover:bg-black/35 text-white'
-                  : 'bg-white hover:bg-emerald-50 text-emerald-700 border border-amber-200'
-              }`}
-              title="إضافة 50 نقطة"
-            >
-              <Plus className="w-3 h-3" />
-            </button>
-          </div>
-        ))}
+              {/* Editable Numeric Score */}
+              {editingScoreTeamIdx === idx ? (
+                <input
+                  type="number"
+                  autoFocus
+                  value={scoreDraft}
+                  onChange={(e) => setScoreDraft(e.target.value)}
+                  onBlur={() => commitScoreEdit(idx)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') commitScoreEdit(idx);
+                    if (e.key === 'Escape') setEditingScoreTeamIdx(null);
+                  }}
+                  className="w-14 sm:w-16 rounded-lg bg-white border border-[#FF6B00] px-1 py-0.5 text-center text-xs font-black text-[#24141D] tabular-nums"
+                />
+              ) : (
+                <button
+                  onClick={() => {
+                    setScoreDraft(String(score));
+                    setEditingScoreTeamIdx(idx);
+                  }}
+                  className={`px-2 py-0.5 rounded-lg font-black text-xs tabular-nums cursor-pointer ${
+                    isTurn
+                      ? 'bg-black/25 hover:bg-black/40 text-white'
+                      : `bg-white hover:bg-amber-50 ${palette.badgeText} border border-amber-200`
+                  }`}
+                  title="اضغط لتعديل النقاط يدوياً"
+                >
+                  {score}
+                </button>
+              )}
+
+              {/* Quick +50 */}
+              <button
+                onClick={() => adjustTeamScore(idx, 50)}
+                className={`w-6 h-6 rounded-lg font-black text-xs flex items-center justify-center cursor-pointer ${
+                  isTurn
+                    ? 'bg-black/20 hover:bg-black/35 text-white'
+                    : 'bg-white hover:bg-emerald-50 text-emerald-700 border border-amber-200'
+                }`}
+                title="إضافة 50 نقطة"
+              >
+                <Plus className="w-3 h-3" />
+              </button>
+            </div>
+          );
+        })}
       </div>
 
       {/* PLAY-COUNT QUESTION OFFSET MODAL ("تغيير الأسئلة") */}
@@ -1143,9 +1345,10 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
                     setUsedQuestionHistory([]);
                     saveUsedQuestionHistory([]);
                   }}
-                  className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-black cursor-pointer"
+                  className="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-black cursor-pointer inline-flex items-center gap-1"
                 >
-                  تصفير سجل الأسئلة المستخدمة ↺
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  <span>تصفير سجل الأسئلة المستخدمة</span>
                 </button>
               )}
             </div>
@@ -1160,7 +1363,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
           <div className="bg-gradient-to-l from-[#FF6B00] via-[#FF7B1C] to-[#FFB703] px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-2 shrink-0 text-white shadow-md">
             <div className="flex flex-wrap items-center gap-2">
               <span className="px-3.5 py-1.5 rounded-xl bg-[#24141D] text-white font-black text-xs sm:text-sm tabular-nums">
-                {activeTile.topic.icon} {activeTile.topic.name} · {activeTile.points} نقطة
+                {activeTile.topic.name} · {activeTile.points} نقطة
                 {activeTile.points === 200 ? ' (سهل)' : activeTile.points === 400 ? ' (متوسط)' : ' (تحدي)'}
                 {pitActive ? ' · الحفرة ×2' : ''}
               </span>
@@ -1170,7 +1373,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
                 </span>
               )}
               <span className="px-3 py-1.5 rounded-xl bg-white/20 text-white font-black text-xs sm:text-sm">
-                دور: {activeTurn === 1 ? team1Name.trim() || 'الفريق الأول' : team2Name.trim() || 'الفريق الثاني'}
+                دور: {getDisplayTeamName(activeTurnIdx)}
               </span>
             </div>
 
@@ -1204,9 +1407,6 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
                 : qLen > 105
                   ? 'text-lg sm:text-xl lg:text-3xl leading-snug'
                   : 'text-xl sm:text-3xl lg:text-4xl leading-snug';
-              const isPngAsset =
-                typeof activeTile.question.image === 'string' &&
-                activeTile.question.image.endsWith('.png');
               return (
                 <div className="w-full max-w-5xl mx-auto my-auto flex flex-col items-center text-center gap-2.5 sm:gap-3.5">
                   <h2 className={`${qFontClass} font-black text-[#24141D] max-w-4xl`}>
@@ -1214,11 +1414,7 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
                   </h2>
 
                   {activeTile.question.image && (
-                    <div
-                      className={`mx-auto inline-flex items-center justify-center rounded-2xl border-2 border-amber-300 shadow-md overflow-hidden ${
-                        isPngAsset ? 'bg-white p-2 sm:p-3' : 'bg-white p-1.5 sm:p-2'
-                      }`}
-                    >
+                    <div className="mx-auto inline-flex items-center justify-center rounded-2xl border-2 border-amber-300 shadow-md overflow-hidden bg-white p-1.5 sm:p-2">
                       <img
                         src={activeTile.question.image}
                         alt="صورة السؤال"
@@ -1251,14 +1447,14 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
                   )}
 
                   <div className="rounded-xl bg-[#FFF8EE] border border-amber-200 px-4 py-1.5 text-[11px] sm:text-xs font-bold text-[#6B4F5E]">
-                    تنبيه للخصم: استعدوا في حال أخطأ الفريق صاحب الدور!
+                    تنبيه للفرق الأخرى: استعدوا في حال أخطأ الفريق صاحب الدور!
                   </div>
                 </div>
               );
             })()}
 
             {modalStep === 'answer' && (
-              <div className="w-full max-w-4xl mx-auto text-center space-y-6">
+              <div className="w-full max-w-4xl mx-auto text-center space-y-6 my-auto">
                 <div className="text-sm sm:text-base font-black text-[#047857]">الإجابة المعتمدة:</div>
                 <div className="text-3xl sm:text-5xl font-black text-[#24141D] bg-emerald-50 border-2 border-[#10B981] rounded-3xl p-6 sm:p-10 shadow-lg">
                   {activeTile.question.answer}
@@ -1272,27 +1468,27 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
             )}
 
             {modalStep === 'decide' && (
-              <div className="w-full max-w-3xl mx-auto space-y-6 text-center">
+              <div className="w-full max-w-4xl mx-auto space-y-6 text-center my-auto">
                 <h3 className="text-2xl sm:text-4xl font-black text-[#24141D]">من يستحق نقاط السؤال؟</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div className={`grid grid-cols-1 sm:grid-cols-2 ${teamCount === 2 ? 'md:grid-cols-3' : teamCount === 3 ? 'md:grid-cols-4' : 'md:grid-cols-5'} gap-3`}>
                   <button
                     onClick={() => resolveQuestion('none')}
-                    className="py-5 px-5 rounded-2xl bg-rose-50 hover:bg-rose-100 border-2 border-[#E62E1B]/40 text-[#B91C1C] font-black text-base sm:text-lg cursor-pointer"
+                    className="py-5 px-4 rounded-2xl bg-rose-50 hover:bg-rose-100 border-2 border-[#E62E1B]/40 text-[#B91C1C] font-black text-base cursor-pointer"
                   >
                     محد جاوب
                   </button>
-                  <button
-                    onClick={() => resolveQuestion(1)}
-                    className="py-5 px-5 rounded-2xl bg-[#FFB703] hover:bg-[#f5ad00] text-[#24141D] font-black text-base sm:text-lg cursor-pointer shadow-md"
-                  >
-                    {team1Name} جاوب (+{pitActive ? activeTile.points * 2 : activeTile.points})
-                  </button>
-                  <button
-                    onClick={() => resolveQuestion(2)}
-                    className="py-5 px-5 rounded-2xl bg-[#0D9488] hover:bg-[#0f766e] text-white font-black text-base sm:text-lg cursor-pointer shadow-md"
-                  >
-                    {team2Name} جاوب (+{pitActive ? activeTile.points * 2 : activeTile.points})
-                  </button>
+                  {activeTeamIndices.map((idx) => (
+                    <button
+                      key={idx}
+                      onClick={() => resolveQuestion(idx)}
+                      className={`py-5 px-4 rounded-2xl font-black text-base cursor-pointer shadow-md ${TEAM_PALETTES[idx].decideBtn}`}
+                    >
+                      <div className="truncate">{getDisplayTeamName(idx)}</div>
+                      <div className="text-xs opacity-90 tabular-nums mt-0.5">
+                        +{pitActive ? activeTile.points * 2 : activeTile.points}
+                      </div>
+                    </button>
+                  ))}
                 </div>
               </div>
             )}
@@ -1360,51 +1556,41 @@ export const JamrainEngine: React.FC<JamrainEngineProps> = ({
                     SoundFX.playClick();
                     setModalStep('decide');
                   }}
-                  className="w-full py-4 rounded-2xl bg-[#FFB703] hover:bg-[#f5ad00] text-[#24141D] font-black text-lg cursor-pointer shadow-md"
+                  className="w-full py-4 rounded-2xl bg-[#FFB703] hover:bg-[#f5ad00] text-[#24141D] font-black text-lg cursor-pointer shadow-md inline-flex items-center justify-center gap-2"
                 >
-                  كَمّل لتوزيع النقاط ➔
+                  <span>كَمّل لتوزيع النقاط</span>
+                  <ChevronLeft className="w-5 h-5" />
                 </button>
               </div>
             )}
 
             {/* Quick Score Display & Manual Adjustments inside Question View */}
-            <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-2 pt-1 text-xs font-black">
-              <div className="flex items-center gap-2">
-                <span className="text-[#D9480F]">{team1Name.trim() || 'الفريق الأول'}:</span>
-                <button
-                  onClick={() => adjustTeamScore(1, -50)}
-                  className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 cursor-pointer"
-                >
-                  -50
-                </button>
-                <span className="px-2.5 py-0.5 rounded bg-amber-50 border border-amber-200 tabular-nums">
-                  {team1Score}
-                </span>
-                <button
-                  onClick={() => adjustTeamScore(1, 50)}
-                  className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-pointer"
-                >
-                  +50
-                </button>
-              </div>
-              <div className="flex items-center gap-2">
-                <span className="text-[#0F766E]">{team2Name.trim() || 'الفريق الثاني'}:</span>
-                <button
-                  onClick={() => adjustTeamScore(2, -50)}
-                  className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 cursor-pointer"
-                >
-                  -50
-                </button>
-                <span className="px-2.5 py-0.5 rounded bg-teal-50 border border-teal-200 tabular-nums">
-                  {team2Score}
-                </span>
-                <button
-                  onClick={() => adjustTeamScore(2, 50)}
-                  className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-pointer"
-                >
-                  +50
-                </button>
-              </div>
+            <div className="max-w-5xl mx-auto flex flex-wrap items-center justify-center sm:justify-between gap-2 pt-1 text-xs font-black">
+              {activeTeamIndices.map((idx) => {
+                const palette = TEAM_PALETTES[idx];
+                return (
+                  <div key={idx} className="flex items-center gap-1.5">
+                    <span className={`${palette.badgeText} max-w-[100px] truncate`}>
+                      {getDisplayTeamName(idx)}:
+                    </span>
+                    <button
+                      onClick={() => adjustTeamScore(idx, -50)}
+                      className="px-2 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 cursor-pointer"
+                    >
+                      -50
+                    </button>
+                    <span className={`px-2 py-0.5 rounded ${palette.scoreChipBg} border ${palette.scoreChipBorder} tabular-nums`}>
+                      {teamScores[idx] ?? 0}
+                    </span>
+                    <button
+                      onClick={() => adjustTeamScore(idx, 50)}
+                      className="px-2 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-pointer"
+                    >
+                      +50
+                    </button>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>

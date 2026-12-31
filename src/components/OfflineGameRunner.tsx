@@ -8,6 +8,7 @@ import { HuroofJamrEngine } from './games/HuroofJamrEngine';
 import { BarrahSalfaEngine } from './games/BarrahSalfaEngine';
 import { MafiaNoHakamEngine } from './games/MafiaNoHakamEngine';
 import { SmartDetectiveEngine } from './games/SmartDetectiveEngine';
+import { GuessPriceEngine } from './games/GuessPriceEngine';
 
 interface OfflineGameRunnerProps {
   game: GameConfig;
@@ -97,6 +98,8 @@ export const OfflineGameRunner: React.FC<OfflineGameRunnerProps> = ({
       return <MafiaNoHakamEngine mode="offline" playerName={playerName} onExit={onExit} />;
     case 'smart_detective':
       return <SmartDetectiveEngine mode="offline" onBack={onExit} />;
+    case 'guess_price':
+      return <GuessPriceEngine onExit={onExit} />;
     default:
       // Custom Admin/AI created game view
       return (

@@ -180,9 +180,19 @@ export const GALAXY_SPACE_THEME: JamrThemeConfig = {
   packId: 'galaxy_space',
 };
 
+export const HACKER_MATRIX_THEME: JamrThemeConfig = {
+  bg: '#020804',
+  surface: '#06140A',
+  primary: '#00FF41',
+  accent: '#00C853',
+  text: '#B9FFCA',
+  packId: 'hacker_matrix',
+};
+
 const STORAGE_KEY = 'jamr_custom_theme_v1';
 const EDU_MODE_STORAGE_KEY = 'jamr_edu_mode_v1';
 const GALAXY_MODE_STORAGE_KEY = 'jamr_galaxy_mode_v1';
+const HACKER_MODE_STORAGE_KEY = 'jamr_hacker_mode_v1';
 const LIVE_MODE_STORAGE_KEY = 'jamr_live_unlocked_v1';
 
 export function loadLiveModeUnlocked(): boolean {
@@ -245,6 +255,26 @@ export function saveGalaxyMode(enabled: boolean): void {
   }
 }
 
+export function loadHackerMode(): boolean {
+  try {
+    return window.localStorage.getItem(HACKER_MODE_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function saveHackerMode(enabled: boolean): void {
+  try {
+    if (enabled) {
+      window.localStorage.setItem(HACKER_MODE_STORAGE_KEY, 'true');
+    } else {
+      window.localStorage.removeItem(HACKER_MODE_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function isDefaultTheme(theme: JamrThemeConfig): boolean {
   return (
     theme.bg.toLowerCase() === DEFAULT_THEME.bg.toLowerCase() &&
@@ -276,16 +306,33 @@ export function loadThemeConfig(): JamrThemeConfig {
 export function applyThemeConfig(
   theme: JamrThemeConfig,
   isEduMode = false,
-  isGalaxyMode = loadGalaxyMode()
+  isGalaxyMode = loadGalaxyMode(),
+  isHackerMode = loadHackerMode()
 ): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
-  const effective = isGalaxyMode ? GALAXY_SPACE_THEME : isEduMode ? EDU_GREEN_THEME : theme;
+  const effective = isHackerMode
+    ? HACKER_MATRIX_THEME
+    : isGalaxyMode
+      ? GALAXY_SPACE_THEME
+      : isEduMode
+        ? EDU_GREEN_THEME
+        : theme;
   root.style.setProperty('--jamr-bg', effective.bg);
   root.style.setProperty('--jamr-surface', effective.surface);
   root.style.setProperty('--jamr-primary', effective.primary);
   root.style.setProperty('--jamr-accent', effective.accent);
   root.style.setProperty('--jamr-text', effective.text);
+
+  if (isHackerMode) {
+    root.setAttribute('data-jamr-hacker', 'true');
+    root.setAttribute('data-jamr-themed', 'true');
+    root.removeAttribute('data-jamr-galaxy');
+    root.removeAttribute('data-jamr-edu');
+    return;
+  }
+
+  root.removeAttribute('data-jamr-hacker');
 
   if (isGalaxyMode) {
     root.setAttribute('data-jamr-galaxy', 'true');
@@ -311,7 +358,7 @@ export function applyThemeConfig(
 }
 
 export function saveThemeConfig(theme: JamrThemeConfig): void {
-  applyThemeConfig(theme, loadEduMode(), loadGalaxyMode());
+  applyThemeConfig(theme, loadEduMode(), loadGalaxyMode(), loadHackerMode());
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(theme));
   } catch {
@@ -321,7 +368,7 @@ export function saveThemeConfig(theme: JamrThemeConfig): void {
 
 export function resetThemeConfig(): JamrThemeConfig {
   const fresh = { ...DEFAULT_THEME };
-  applyThemeConfig(fresh, loadEduMode(), loadGalaxyMode());
+  applyThemeConfig(fresh, loadEduMode(), loadGalaxyMode(), loadHackerMode());
   try {
     window.localStorage.removeItem(STORAGE_KEY);
   } catch {

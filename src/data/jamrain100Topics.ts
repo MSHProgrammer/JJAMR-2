@@ -113,6 +113,7 @@ export const TRANSPARENT_LOGO_TOPIC_IDS = new Set<string>([
   'top_rlcs',
   'top_valorant',
   'top_overwatch',
+  'top_sharea_alasha',
 ]);
 
 export function getDefaultTopicCoverImage(topicId: string): string | undefined {

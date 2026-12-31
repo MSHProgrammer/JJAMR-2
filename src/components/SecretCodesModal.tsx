@@ -22,6 +22,7 @@ const LIVE_SECRET_CODE = 'live';
 const GALAXY_SECRET_CODE = 'galaxy';
 const ADMIN2_SECRET_CODE = 'admin2';
 const WHJ_SECRET_CODE = 'whj';
+const HACKER_SECRET_CODE = '1010';
 
 function normalizeCodeInput(value: string): string {
   return value
@@ -57,6 +58,7 @@ interface SecretCodesModalProps {
   onActivateLiveMode?: () => void;
   onActivateGalaxyMode?: () => void;
   onActivateWhjMode?: () => void;
+  onActivateHackerMode?: () => void;
   onUnlockAdmin?: (token: string | null) => void;
   onCheatActivated?: (cheats: ActiveCheatEntry[]) => void;
   onClose: () => void;
@@ -68,6 +70,7 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
   onActivateLiveMode,
   onActivateGalaxyMode,
   onActivateWhjMode,
+  onActivateHackerMode,
   onUnlockAdmin,
   onCheatActivated,
   onClose,
@@ -185,6 +188,20 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
     onActivateWhjMode?.();
   };
 
+  const triggerHackerModeActivation = () => {
+    SoundFX.playWin();
+    confetti({
+      particleCount: 90,
+      spread: 85,
+      origin: { y: 0.6 },
+      colors: ['#00FF41', '#00C853', '#D9FFE2', '#021205'],
+    });
+    setError('');
+    setCode('');
+    setSuccessMsg('تم اختراق النظام... وضع الهكر 1010 مفعّل!');
+    onActivateHackerMode?.();
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = code.trim();
@@ -228,9 +245,15 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
       return;
     }
 
+    if (lower === HACKER_SECRET_CODE) {
+      setLoading(false);
+      triggerHackerModeActivation();
+      return;
+    }
+
     const result = await apiFetchJson<{
       ok?: boolean;
-      kind?: 'plus_unlock' | 'edu_mode' | 'live_mode' | 'galaxy_mode' | 'whj_mode' | 'admin_unlock' | 'cheat';
+      kind?: 'plus_unlock' | 'edu_mode' | 'live_mode' | 'galaxy_mode' | 'whj_mode' | 'hacker_mode' | 'admin_unlock' | 'cheat';
       token?: string;
       message?: string;
       error?: string;
@@ -277,6 +300,11 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
 
       if (json.kind === 'whj_mode') {
         triggerWhjModeActivation();
+        return;
+      }
+
+      if (json.kind === 'hacker_mode') {
+        triggerHackerModeActivation();
         return;
       }
 

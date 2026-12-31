@@ -124,17 +124,23 @@ function loadAndReconcileStore(): DataStoreSnapshot {
             .filter((t) => t !== 'الأكثر لعباً 🔥' && t !== 'الأكثر لعباً')
             .map((t) => (g.id === 'jamrain' && (t === '100 موضوع' || t === '117 موضوع') ? '122 موضوع' : t))
         : [];
+      const defaultMatch = DEFAULT_GAMES.find((d) => d.id === g.id);
       const baseGame: GameConfig = {
         ...g,
         isMostPlayed: undefined,
         tags: cleanedTags,
-        ...(g.id === 'jamrain'
+        ...(defaultMatch
           ? {
-              subtitle: DEFAULT_GAMES.find((d) => d.id === 'jamrain')?.subtitle || g.subtitle,
-              description: DEFAULT_GAMES.find((d) => d.id === 'jamrain')?.description || g.description,
-              rules: DEFAULT_GAMES.find((d) => d.id === 'jamrain')?.rules || g.rules,
-              specialMechanic:
-                DEFAULT_GAMES.find((d) => d.id === 'jamrain')?.specialMechanic || g.specialMechanic,
+              bgGradient: defaultMatch.bgGradient,
+              accentColor: defaultMatch.accentColor,
+            }
+          : {}),
+        ...(g.id === 'jamrain' && defaultMatch
+          ? {
+              subtitle: defaultMatch.subtitle || g.subtitle,
+              description: defaultMatch.description || g.description,
+              rules: defaultMatch.rules || g.rules,
+              specialMechanic: defaultMatch.specialMechanic || g.specialMechanic,
             }
           : {}),
       };
@@ -999,6 +1005,303 @@ function isMatchingAdminPassword(submitted: string): boolean {
   return clean === '1100321' || clean === getConfiguredAdminPassword();
 }
 
+const DUMMY_JSON_CATEGORY_MAP: Record<string, string[]> = {
+  phones: ['smartphones', 'tablets'],
+  electronics: ['laptops', 'mobile-accessories', 'tablets'],
+  gaming: ['laptops', 'tablets'],
+  cars: ['vehicle', 'motorcycle'],
+  home: ['kitchen-accessories'],
+  fashion: ['mens-shirts', 'womens-dresses', 'tops', 'mens-shoes', 'womens-shoes', 'womens-bags'],
+  watches: ['mens-watches', 'womens-watches', 'sunglasses', 'womens-jewellery'],
+  perfumes: ['fragrances', 'beauty', 'skin-care'],
+  furniture: ['furniture', 'home-decoration'],
+  sports: ['sports-accessories'],
+};
+
+const GAMING_KEYWORDS_RE = /gaming|playstation|curved|monitor|ssd|drive|dual screen|aorus|airpods max|macbook pro|beats|zenbook|xps/i;
+
+const ALLOWED_PRODUCT_IMAGE_HOSTS = new Set([
+  'cdn.dummyjson.com',
+  'fakestoreapi.com',
+]);
+
+function buildServerStoreSearchUrl(storeId: string, query: string): string {
+  const q = encodeURIComponent(query.trim());
+  switch (storeId) {
+    case 'haraj':
+      return `https://haraj.com.sa/search/${q}`;
+    case 'noon':
+      return `https://www.noon.com/saudi-en/search/?q=${q}`;
+    case 'shein':
+      return `https://ar.shein.com/pdsearch/${q}/`;
+    case 'aliexpress':
+      return `https://ar.aliexpress.com/wholesale?SearchText=${q}`;
+    case 'amazon':
+    default:
+      return `https://www.amazon.sa/s?k=${q}`;
+  }
+}
+
+function toProxiedImageUrl(rawUrl: string): string {
+  return `/api/guess-price/image-proxy?url=${encodeURIComponent(rawUrl)}`;
+}
+
+interface NormalizedLiveProduct {
+  id: string;
+  title: string;
+  brand: string;
+  category: string;
+  priceSar: number;
+  rawImageUrl: string;
+  image: string;
+  specs: string[];
+  condition: string;
+  source: 'live';
+  isGamingMatch?: boolean;
+}
+
+let liveProductsCache: { ts: number; items: NormalizedLiveProduct[] } | null = null;
+
+async function fetchAllLiveProducts(): Promise<NormalizedLiveProduct[]> {
+  const now = Date.now();
+  if (liveProductsCache && now - liveProductsCache.ts < 30 * 60 * 1000 && liveProductsCache.items.length > 0) {
+    return liveProductsCache.items;
+  }
+
+  const collected: NormalizedLiveProduct[] = [];
+
+  const fetchWithTimeout = async (url: string, ms = 7000) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ms);
+    try {
+      return await fetch(url, {
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; JamrGames/1.0)',
+          Accept: 'application/json',
+        },
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+
+  const [djResult, fsResult] = await Promise.allSettled([
+    fetchWithTimeout('https://dummyjson.com/products?limit=0'),
+    fetchWithTimeout('https://fakestoreapi.com/products'),
+  ]);
+
+  if (djResult.status === 'fulfilled' && djResult.value.ok) {
+    try {
+      const json = (await djResult.value.json()) as { products?: Array<Record<string, unknown>> };
+      if (Array.isArray(json.products)) {
+        for (const p of json.products) {
+          const rawCat = String(p.category || '');
+          if (rawCat === 'groceries') continue;
+
+          const imagesArr = Array.isArray(p.images) ? p.images.filter((x): x is string => typeof x === 'string') : [];
+          const bestImg = imagesArr[0] || (typeof p.thumbnail === 'string' ? p.thumbnail : '');
+          if (!bestImg || !bestImg.startsWith('https://')) continue;
+
+          let mappedCategory = '';
+          for (const [key, list] of Object.entries(DUMMY_JSON_CATEGORY_MAP)) {
+            if (key === 'gaming') continue;
+            if (list.includes(rawCat)) {
+              mappedCategory = key;
+              break;
+            }
+          }
+          if (!mappedCategory) continue;
+
+          const title = String(p.title || '').trim();
+          const brand = String(p.brand || '').trim();
+          if (!title) continue;
+
+          const usd = Number(p.price) || 25;
+          const sar = Math.max(15, Math.round((usd * 3.75) / 5) * 5);
+
+          collected.push({
+            id: `live_dj_${String(p.id)}`,
+            title,
+            brand: brand || 'منتج أصلي',
+            category: mappedCategory,
+            priceSar: sar,
+            rawImageUrl: bestImg,
+            image: toProxiedImageUrl(bestImg),
+            specs: [
+              brand ? `العلامة: ${brand}` : null,
+              p.rating ? `التقييم: ${String(p.rating)} / 5` : null,
+              p.warrantyInformation ? `الضمان: ${String(p.warrantyInformation)}` : null,
+              p.description ? String(p.description).slice(0, 140) : null,
+            ].filter((x): x is string => Boolean(x)),
+            condition: 'جديد',
+            source: 'live',
+            isGamingMatch: GAMING_KEYWORDS_RE.test(`${brand} ${title}`),
+          });
+        }
+      }
+    } catch {
+      // ignore malformed payload
+    }
+  }
+
+  if (fsResult.status === 'fulfilled' && fsResult.value.ok) {
+    try {
+      const list = (await fsResult.value.json()) as Array<Record<string, unknown>>;
+      if (Array.isArray(list)) {
+        for (const p of list) {
+          const bestImg = typeof p.image === 'string' ? p.image : '';
+          if (!bestImg || !bestImg.startsWith('https://')) continue;
+          const title = String(p.title || '').trim();
+          if (!title) continue;
+
+          const fsCat = String(p.category || '').toLowerCase();
+          let mappedCategory = 'fashion';
+          let isGamingMatch = false;
+          if (fsCat === 'electronics') {
+            isGamingMatch = GAMING_KEYWORDS_RE.test(title);
+            mappedCategory = isGamingMatch ? 'gaming' : 'electronics';
+          } else if (fsCat === 'jewelery') {
+            mappedCategory = 'watches';
+          } else {
+            mappedCategory = 'fashion';
+          }
+
+          const usd = Number(p.price) || 25;
+          const sar = Math.max(15, Math.round((usd * 3.75) / 5) * 5);
+          const ratingObj = p.rating as { rate?: number } | undefined;
+
+          collected.push({
+            id: `live_fs_${String(p.id)}`,
+            title,
+            brand: 'منتج عالمي',
+            category: mappedCategory,
+            priceSar: sar,
+            rawImageUrl: bestImg,
+            image: toProxiedImageUrl(bestImg),
+            specs: [
+              ratingObj?.rate ? `التقييم: ${String(ratingObj.rate)} / 5` : null,
+              p.description ? String(p.description).slice(0, 140) : null,
+            ].filter((x): x is string => Boolean(x)),
+            condition: 'جديد',
+            source: 'live',
+            isGamingMatch,
+          });
+        }
+      }
+    } catch {
+      // ignore malformed payload
+    }
+  }
+
+  if (collected.length > 0) {
+    liveProductsCache = { ts: now, items: collected };
+  }
+  return collected;
+}
+
+app.get('/api/guess-price/image-proxy', async (req, res) => {
+  const rawUrl = String(req.query.url || '').trim();
+  if (!rawUrl) {
+    return res.status(400).send('Missing image URL');
+  }
+
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return res.status(400).send('Invalid image URL');
+  }
+
+  if (parsed.protocol !== 'https:' || !ALLOWED_PRODUCT_IMAGE_HOSTS.has(parsed.hostname.toLowerCase())) {
+    return res.status(403).send('Disallowed image host');
+  }
+
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 8000);
+    const upstream = await fetch(parsed.toString(), {
+      signal: controller.signal,
+      redirect: 'follow',
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36',
+        Accept: 'image/avif,image/webp,image/png,image/jpeg,image/*,*/*;q=0.8',
+      },
+    });
+    clearTimeout(timer);
+
+    if (!upstream.ok) {
+      return res.status(upstream.status === 404 ? 404 : 502).send('Upstream image failed');
+    }
+
+    // Re-check final URL host after redirects
+    try {
+      const finalHost = new URL(upstream.url || parsed.toString()).hostname.toLowerCase();
+      if (!ALLOWED_PRODUCT_IMAGE_HOSTS.has(finalHost)) {
+        return res.status(403).send('Disallowed redirect host');
+      }
+    } catch {
+      return res.status(403).send('Invalid upstream URL');
+    }
+
+    const contentType = upstream.headers.get('content-type') || '';
+    if (!contentType.toLowerCase().startsWith('image/')) {
+      return res.status(502).send('Upstream did not return an image');
+    }
+
+    const buffer = Buffer.from(await upstream.arrayBuffer());
+    res.setHeader('Content-Type', contentType);
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    return res.status(200).send(buffer);
+  } catch {
+    return res.status(502).send('Image fetch error');
+  }
+});
+
+app.get('/api/guess-price/live', async (req, res) => {
+  const category = String(req.query.category || 'all').trim().toLowerCase();
+  const store = String(req.query.store || 'all').trim().toLowerCase();
+  const limit = Math.min(200, Math.max(4, Number(req.query.limit) || 180));
+
+  try {
+    const all = await fetchAllLiveProducts();
+    const filtered =
+      category === 'all'
+        ? all
+        : category === 'gaming'
+          ? all.filter((p) => p.category === 'gaming' || p.isGamingMatch)
+          : all.filter((p) => p.category === category);
+
+    const storesCycle = ['amazon', 'noon', 'aliexpress', 'shein', 'haraj'];
+    const result = filtered.slice(0, limit).map((p, idx) => {
+      const effectiveStore = store !== 'all' && storesCycle.includes(store)
+        ? store
+        : storesCycle[idx % storesCycle.length];
+      const searchQuery = p.brand && p.brand !== 'منتج أصلي' && p.brand !== 'منتج عالمي' && !p.title.toLowerCase().includes(p.brand.toLowerCase())
+        ? `${p.brand} ${p.title}`
+        : p.title;
+      return {
+        id: p.id,
+        title: p.title,
+        brand: p.brand,
+        category: category === 'gaming' && p.isGamingMatch ? 'gaming' : p.category,
+        storeId: effectiveStore,
+        priceSar: p.priceSar,
+        image: p.image,
+        productUrl: buildServerStoreSearchUrl(effectiveStore, searchQuery),
+        specs: p.specs,
+        condition: p.condition,
+        source: 'live',
+      };
+    });
+
+    return res.json({ ok: true, products: result, availableCount: filtered.length });
+  } catch {
+    return res.json({ ok: true, products: [], availableCount: 0 });
+  }
+});
+
 app.post('/api/cheats/redeem', (req, res) => {
   const result = redeemCheatOnServer((req.body || {}) as Record<string, unknown>);
   return res.status(result.status).json(result.json);
@@ -1077,6 +1380,17 @@ function redeemCheatOnServer(body: Record<string, unknown>): { status: number; j
         ok: true,
         kind: 'whj_mode',
         message: 'تم فتح لعبة وهج (WHJ)!',
+      },
+    };
+  }
+
+  if (normalizedCode === '1010') {
+    return {
+      status: 200,
+      json: {
+        ok: true,
+        kind: 'hacker_mode',
+        message: 'تم اختراق النظام... وضع الهكر 1010 مفعّل!',
       },
     };
   }

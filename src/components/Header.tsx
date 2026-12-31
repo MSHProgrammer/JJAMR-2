@@ -19,6 +19,7 @@ import {
   GraduationCap,
   Radio,
   ShieldCheck,
+  Terminal,
 } from 'lucide-react';
 import { SoundFX } from '../utils/soundFx';
 import { JamrFlameLogo, FestiveGarlandStrip } from './FestiveDecor';
@@ -63,6 +64,8 @@ interface HeaderProps {
   onRemoveEduMode?: () => void;
   galaxyMode?: boolean;
   onRemoveGalaxyMode?: () => void;
+  hackerMode?: boolean;
+  onRemoveHackerMode?: () => void;
   adminUnlocked?: boolean;
   onOpenAdminPanel?: () => void;
   liveUnlocked?: boolean;
@@ -115,6 +118,8 @@ export const Header: React.FC<HeaderProps> = ({
   onRemoveEduMode,
   galaxyMode = false,
   onRemoveGalaxyMode,
+  hackerMode = false,
+  onRemoveHackerMode,
   adminUnlocked = false,
   onOpenAdminPanel,
   liveUnlocked = false,
@@ -431,6 +436,26 @@ export const Header: React.FC<HeaderProps> = ({
                       <span>إيقاف وضع المجرة (Galaxy)</span>
                     </span>
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/20 text-white font-black">
+                      الرجوع
+                    </span>
+                  </button>
+                )}
+
+                {hackerMode && onRemoveHackerMode && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      SoundFX.playClick();
+                      setShowMoreMenu(false);
+                      onRemoveHackerMode();
+                    }}
+                    className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-[#031407] border border-[#00FF41]/70 text-[#00FF41] text-xs font-black cursor-pointer shadow-sm"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Terminal className="w-4 h-4 text-[#00FF41]" />
+                      <span>إيقاف وضع الهكر (1010)</span>
+                    </span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#00FF41]/20 text-[#B9FFCA] font-black">
                       الرجوع
                     </span>
                   </button>
