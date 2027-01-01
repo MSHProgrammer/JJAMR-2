@@ -124,44 +124,54 @@ export const MouseTrailOverlay: React.FC<MouseTrailOverlayProps> = ({
       const pts = pointsRef.current.filter((p) => now - p.t < MAX_AGE_MS);
       pointsRef.current = pts;
 
-      if (pts.length > 0) {
-        for (let i = 0; i < pts.length; i++) {
-          const p = pts[i];
-          const age = 1 - (now - p.t) / MAX_AGE_MS;
+      // Draw smooth continuous round paintbrush stroke (tapered organic ribbon)
+      if (pts.length > 1) {
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+
+        for (let i = 1; i < pts.length; i++) {
+          const p0 = pts[i - 1];
+          const p1 = pts[i];
+          const pPrev = i > 1 ? pts[i - 2] : p0;
+          const mid0x = (pPrev.x + p0.x) / 2;
+          const mid0y = (pPrev.y + p0.y) / 2;
+          const mid1x = (p0.x + p1.x) / 2;
+          const mid1y = (p0.y + p1.y) / 2;
+
+          const age = 1 - (now - p1.t) / MAX_AGE_MS;
           const alpha = Math.max(0, Math.min(1, age));
-          const side = 4 + alpha * 14;
-          const half = side / 2;
+          const progress = i / pts.length;
+          const brushWidth = 2 + Math.pow(progress, 0.85) * alpha * 14;
 
-          ctx.save();
-          ctx.translate(p.x, p.y);
-          ctx.rotate((1 - alpha) * 0.45);
+          // Outer dark-orange brush border
+          ctx.beginPath();
+          ctx.moveTo(mid0x, mid0y);
+          ctx.quadraticCurveTo(p0.x, p0.y, mid1x, mid1y);
+          ctx.strokeStyle = `rgba(154, 52, 18, ${alpha * 0.5})`;
+          ctx.lineWidth = brushWidth + 4;
+          ctx.stroke();
 
-          // Outer dark-orange glow square border
-          ctx.fillStyle = `rgba(194, 65, 12, ${alpha * 0.45})`;
-          ctx.fillRect(-(half + 2), -(half + 2), side + 4, side + 4);
+          // Smooth orange paint stroke
+          ctx.beginPath();
+          ctx.moveTo(mid0x, mid0y);
+          ctx.quadraticCurveTo(p0.x, p0.y, mid1x, mid1y);
+          ctx.strokeStyle = `rgba(249, 115, 22, ${alpha * 0.92})`;
+          ctx.lineWidth = brushWidth;
+          ctx.stroke();
 
-          // Bright orange main square
-          ctx.fillStyle = `rgba(249, 115, 22, ${alpha * 0.92})`;
-          ctx.fillRect(-half, -half, side, side);
-
-          // Darker orange crisp outline
-          ctx.lineWidth = 1.25;
-          ctx.strokeStyle = `rgba(154, 52, 18, ${alpha * 0.85})`;
-          ctx.strokeRect(-half, -half, side, side);
-
-          // Warm cream inner square highlight
-          if (alpha > 0.35) {
-            const inner = Math.max(2, side * 0.38);
-            const innerHalf = inner / 2;
-            ctx.fillStyle = `rgba(255, 237, 213, ${(alpha - 0.25) * 0.8})`;
-            ctx.fillRect(-innerHalf, -innerHalf, inner, inner);
+          // Soft cream-amber brush core highlight
+          if (alpha > 0.3) {
+            ctx.beginPath();
+            ctx.moveTo(mid0x, mid0y);
+            ctx.quadraticCurveTo(p0.x, p0.y, mid1x, mid1y);
+            ctx.strokeStyle = `rgba(255, 237, 213, ${(alpha - 0.25) * 0.65})`;
+            ctx.lineWidth = Math.max(1, brushWidth * 0.32);
+            ctx.stroke();
           }
-
-          ctx.restore();
         }
       }
 
-      // Draw fading orange square sparks
+      // Draw soft round orange brush droplets/sparks
       const nextSparks: EmberSpark[] = [];
       for (const s of sparksRef.current) {
         s.life += 1;
@@ -170,17 +180,14 @@ export const MouseTrailOverlay: React.FC<MouseTrailOverlayProps> = ({
         s.y += s.vy;
         s.vy += 0.03;
         const alpha = 1 - s.life / s.maxLife;
-        const side = Math.max(2, s.size * 2.1 * alpha);
-        const half = side / 2;
-        ctx.save();
-        ctx.translate(s.x, s.y);
-        ctx.rotate(s.life * 0.08);
-        ctx.fillStyle = `rgba(251, 146, 60, ${alpha * 0.9})`;
-        ctx.fillRect(-half, -half, side, side);
-        ctx.lineWidth = 0.9;
-        ctx.strokeStyle = `rgba(154, 52, 18, ${alpha * 0.8})`;
-        ctx.strokeRect(-half, -half, side, side);
-        ctx.restore();
+        const radius = Math.max(0.8, s.size * alpha);
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(251, 146, 60, ${alpha * 0.85})`;
+        ctx.fill();
+        ctx.lineWidth = 0.8;
+        ctx.strokeStyle = `rgba(154, 52, 18, ${alpha * 0.55})`;
+        ctx.stroke();
         nextSparks.push(s);
       }
       sparksRef.current = nextSparks;

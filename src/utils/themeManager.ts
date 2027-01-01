@@ -195,6 +195,27 @@ const GALAXY_MODE_STORAGE_KEY = 'jamr_galaxy_mode_v1';
 const HACKER_MODE_STORAGE_KEY = 'jamr_hacker_mode_v1';
 const LIVE_MODE_STORAGE_KEY = 'jamr_live_unlocked_v1';
 const MOUSE_MODE_STORAGE_KEY = 'jamr_mouse_mode_v1';
+const ALHAMDAN_MODE_STORAGE_KEY = 'jamr_alhamdan_armed_v1';
+
+export function loadAlhamdanArmed(): boolean {
+  try {
+    return window.localStorage.getItem(ALHAMDAN_MODE_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function saveAlhamdanArmed(enabled: boolean): void {
+  try {
+    if (enabled) {
+      window.localStorage.setItem(ALHAMDAN_MODE_STORAGE_KEY, 'true');
+    } else {
+      window.localStorage.removeItem(ALHAMDAN_MODE_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function loadMouseMode(): boolean {
   try {

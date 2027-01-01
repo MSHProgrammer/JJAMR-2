@@ -41,11 +41,13 @@ import {
   loadHackerMode,
   loadLiveModeUnlocked,
   loadMouseMode,
+  loadAlhamdanArmed,
   loadThemeConfig,
   saveEduMode,
   saveGalaxyMode,
   saveHackerMode,
   saveMouseMode,
+  saveAlhamdanArmed,
   saveLiveModeUnlocked,
 } from './utils/themeManager';
 import {
@@ -152,6 +154,7 @@ export default function App() {
   const [galaxyMode, setGalaxyMode] = useState<boolean>(() => loadGalaxyMode());
   const [hackerMode, setHackerMode] = useState<boolean>(() => loadHackerMode());
   const [mouseMode, setMouseMode] = useState<boolean>(() => loadMouseMode());
+  const [alhamdanArmed, setAlhamdanArmed] = useState<boolean>(() => loadAlhamdanArmed());
   const [liveUnlocked, setLiveUnlocked] = useState<boolean>(() => loadLiveModeUnlocked());
   const [adminUnlocked, setAdminUnlocked] = useState<boolean>(() => {
     try {
@@ -734,6 +737,20 @@ export default function App() {
     SoundFX.playClick();
   };
 
+  const handleActivateAlhamdanMode = () => {
+    saveAlhamdanArmed(true);
+    setAlhamdanArmed(true);
+    SoundFX.playWin();
+    handleIncomingNotification({
+      id: `alhamdan_armed_${Date.now()}`,
+      type: 'system',
+      title: 'كود سري مفعّل: alhamdan',
+      body: 'سيُفتح لك تلقائياً عند الاقتراب من الخسارة داخل أي مباراة أونلاين فقط.',
+      createdAt: Date.now(),
+      read: false,
+    });
+  };
+
   const handleUnlockAdmin = (token: string | null) => {
     try {
       window.localStorage.setItem('jamr_admin_unlocked_v1', 'true');
@@ -1022,6 +1039,7 @@ export default function App() {
               playerAvatarBg={playerAvatarBg}
               username={username}
               plusStatus={plusStatus}
+              alhamdanArmed={alhamdanArmed}
               onUpdatePlayerAvatar={handleSaveAvatar}
               onUpdatePlayerAvatarBg={handleSaveAvatarBg}
               onOpenAvatarCropper={handleOpenAvatarCropper}
@@ -1195,6 +1213,10 @@ export default function App() {
             onActivateMouseMode={() => {
               setShowSecretCodesModal(false);
               handleActivateMouseMode();
+            }}
+            onActivateAlhamdanMode={() => {
+              setShowSecretCodesModal(false);
+              handleActivateAlhamdanMode();
             }}
             onUnlockAdmin={(tok) => {
               setShowSecretCodesModal(false);

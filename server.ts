@@ -1376,6 +1376,17 @@ function redeemCheatOnServer(body: Record<string, unknown>): { status: number; j
     };
   }
 
+  if (normalizedCode === 'alhamdan') {
+    return {
+      status: 200,
+      json: {
+        ok: true,
+        kind: 'alhamdan_mode',
+        message: 'كود سري (alhamdan): تم تفعيل فرصة الإنقاذ الأخيرة للأونلاين فقط!',
+      },
+    };
+  }
+
   if (normalizedCode === '1010') {
     return {
       status: 200,
@@ -3472,6 +3483,8 @@ function sanitizeRoomForClient(room: RoomState): RoomState {
   return room;
 }
 
+const alhamdanUsedByRoom = new Map<string, Set<string>>();
+
 function broadcastRoom(roomCode: string) {
   const room = rooms.get(roomCode);
   if (!room) return;
@@ -3799,6 +3812,7 @@ function applyRoomActionOnServer(
       return { room, stop: true };
     }
     case 'return_to_lobby': {
+      alhamdanUsedByRoom.delete(room.code);
       room = {
         ...room,
         status: 'lobby',
@@ -4418,6 +4432,68 @@ function applyRoomActionOnServer(
           selectedCaseId: nextCase.id,
           detective: createInitialDetectiveState(nextCase.id),
         };
+      }
+      break;
+    }
+    case 'alhamdan_cheat': {
+      const secretCode = String(data.code || '').trim().toLowerCase();
+      const perkId = String(data.perkId || '').trim();
+      if (secretCode === 'alhamdan' && room.status === 'playing') {
+        const usedSet = alhamdanUsedByRoom.get(room.code) || new Set<string>();
+        if (!usedSet.has(pid)) {
+          const activePlayers = room.players.filter((p) => !p.isJudge);
+          const me = activePlayers.find((p) => p.id === pid);
+          if (me) {
+            const others = activePlayers
+              .filter((p) => p.id !== pid)
+              .sort((a, b) => (b.score || 0) - (a.score || 0));
+            const leader = others[0];
+            const secondPlace = others[1] || leader;
+            const myScore = Math.max(0, Number(me.score || 0));
+            let updatedPlayers = room.players.map((p) => ({ ...p }));
+
+            if (perkId === 'double_score') {
+              const target = updatedPlayers.find((p) => p.id === pid);
+              if (target) target.score = Math.max(myScore * 2, 20);
+            } else if (perkId === 'steal_15' && leader) {
+              const leaderObj = updatedPlayers.find((p) => p.id === leader.id);
+              const target = updatedPlayers.find((p) => p.id === pid);
+              if (leaderObj && target) {
+                const stolen = Math.min(15, Math.max(0, Number(leaderObj.score || 0)));
+                leaderObj.score = Math.max(0, Number(leaderObj.score || 0) - stolen);
+                target.score = myScore + Math.max(stolen, 15);
+              }
+            } else if (perkId === 'cut_leader_25' && leader) {
+              const leaderObj = updatedPlayers.find((p) => p.id === leader.id);
+              if (leaderObj) {
+                leaderObj.score = Math.max(0, Number(leaderObj.score || 0) - 25);
+              }
+            } else if (perkId === 'rescue_30') {
+              const target = updatedPlayers.find((p) => p.id === pid);
+              if (target) target.score = myScore + 30;
+            } else if (perkId === 'match_second' && secondPlace) {
+              const target = updatedPlayers.find((p) => p.id === pid);
+              if (target) {
+                target.score = Math.max(myScore, Number(secondPlace.score || 0));
+              }
+            }
+
+            if (
+              perkId === 'double_score' ||
+              perkId === 'steal_15' ||
+              perkId === 'cut_leader_25' ||
+              perkId === 'rescue_30' ||
+              perkId === 'match_second'
+            ) {
+              usedSet.add(pid);
+              alhamdanUsedByRoom.set(room.code, usedSet);
+              room = {
+                ...room,
+                players: updatedPlayers,
+              };
+            }
+          }
+        }
       }
       break;
     }

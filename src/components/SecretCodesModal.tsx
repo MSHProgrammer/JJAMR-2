@@ -24,6 +24,7 @@ const ADMIN2_SECRET_CODE = 'admin1029';
 const WHJ_SECRET_CODE = 'whj';
 const HACKER_SECRET_CODE = '1010';
 const MOUSE_SECRET_CODE = 'mouse';
+const ALHAMDAN_SECRET_CODE = 'alhamdan';
 
 function normalizeCodeInput(value: string): string {
   return value
@@ -61,6 +62,7 @@ interface SecretCodesModalProps {
   onActivateWhjMode?: () => void;
   onActivateHackerMode?: () => void;
   onActivateMouseMode?: () => void;
+  onActivateAlhamdanMode?: () => void;
   onUnlockAdmin?: (token: string | null) => void;
   onCheatActivated?: (cheats: ActiveCheatEntry[]) => void;
   onClose: () => void;
@@ -74,6 +76,7 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
   onActivateWhjMode,
   onActivateHackerMode,
   onActivateMouseMode,
+  onActivateAlhamdanMode,
   onUnlockAdmin,
   onCheatActivated,
   onClose,
@@ -219,6 +222,20 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
     onActivateMouseMode?.();
   };
 
+  const triggerAlhamdanModeActivation = () => {
+    SoundFX.playWin();
+    confetti({
+      particleCount: 95,
+      spread: 85,
+      origin: { y: 0.55 },
+      colors: ['#F5C451', '#FDE68A', '#B92222', '#240407'],
+    });
+    setError('');
+    setCode('');
+    setSuccessMsg('كود سري (alhamdan): تم تفعيل فرصة الإنقاذ الأخيرة للأونلاين فقط!');
+    onActivateAlhamdanMode?.();
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = code.trim();
@@ -274,9 +291,15 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
       return;
     }
 
+    if (lower === ALHAMDAN_SECRET_CODE) {
+      setLoading(false);
+      triggerAlhamdanModeActivation();
+      return;
+    }
+
     const result = await apiFetchJson<{
       ok?: boolean;
-      kind?: 'plus_unlock' | 'edu_mode' | 'live_mode' | 'galaxy_mode' | 'whj_mode' | 'hacker_mode' | 'mouse_mode' | 'admin_unlock' | 'cheat';
+      kind?: 'plus_unlock' | 'edu_mode' | 'live_mode' | 'galaxy_mode' | 'whj_mode' | 'hacker_mode' | 'mouse_mode' | 'alhamdan_mode' | 'admin_unlock' | 'cheat';
       token?: string;
       message?: string;
       error?: string;
@@ -333,6 +356,11 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
 
       if (json.kind === 'mouse_mode') {
         triggerMouseModeActivation();
+        return;
+      }
+
+      if (json.kind === 'alhamdan_mode') {
+        triggerAlhamdanModeActivation();
         return;
       }
 

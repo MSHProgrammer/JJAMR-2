@@ -39,6 +39,7 @@ import { CharacterAvatar } from './CharacterAvatar';
 import { useCharacterReaction } from '../context/CharacterReactionContext';
 import { isPlusActive } from '../utils/plusManager';
 import { PlayerNameWithPlus } from './PlusBadge';
+import { AlhamdanCheatPage, AlhamdanPerkId } from './AlhamdanCheatPage';
 
 interface OnlineGameViewProps {
   initialTab: 'create' | 'join';
@@ -49,6 +50,7 @@ interface OnlineGameViewProps {
   playerAvatarBg?: string;
   username?: string;
   plusStatus: JamrPlusStatus;
+  alhamdanArmed?: boolean;
   onUpdatePlayerAvatar?: (avatarId: string) => void;
   onUpdatePlayerAvatarBg?: (bg: string) => void;
   onOpenAvatarCropper?: () => void;
@@ -76,6 +78,7 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
   playerAvatarBg,
   username,
   plusStatus,
+  alhamdanArmed = false,
   onUpdatePlayerAvatar,
   onUpdatePlayerAvatarBg,
   onOpenAvatarCropper,
@@ -144,6 +147,76 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
   const [localPlayerId] = useState<string>(() => getOrCreateSessionPlayerId());
   const clientRef = useRef<JamrSocketClient | null>(null);
   const autoJoinedCodeRef = useRef<string | null>(null);
+
+  // Secret comeback cheat code "alhamdan" (online only when almost losing)
+  const [showAlhamdanPage, setShowAlhamdanPage] = useState(false);
+  const [alhamdanUsedKey, setAlhamdanUsedKey] = useState<string | null>(null);
+  const [alhamdanAutoOpenedKey, setAlhamdanAutoOpenedKey] = useState<string | null>(null);
+  const [matchRunCounter, setMatchRunCounter] = useState(0);
+  const prevRoomStatusRef = useRef<RoomState['status'] | null>(null);
+
+  useEffect(() => {
+    if (!room) {
+      prevRoomStatusRef.current = null;
+      return;
+    }
+    if (room.status === 'playing' && prevRoomStatusRef.current !== 'playing') {
+      setMatchRunCounter((c) => c + 1);
+      setShowAlhamdanPage(false);
+    }
+    prevRoomStatusRef.current = room.status;
+  }, [room?.code, room?.status]);
+
+  const alhamdanActivePlayers = room ? room.players.filter((p) => !p.isJudge) : [];
+  const alhamdanSorted = [...alhamdanActivePlayers].sort((a, b) => (b.score || 0) - (a.score || 0));
+  const alhamdanMyPlayer = alhamdanActivePlayers.find((p) => p.id === localPlayerId);
+  const alhamdanMyRank = alhamdanMyPlayer
+    ? alhamdanSorted.findIndex((p) => p.id === localPlayerId) + 1
+    : 0;
+  const alhamdanMyScore = Number(alhamdanMyPlayer?.score || 0);
+  const alhamdanLeader = alhamdanSorted[0];
+  const alhamdanLeaderScore = Number(alhamdanLeader?.score || 0);
+  const alhamdanMatchRunKey = room ? `${room.code}_${room.createdAt}_${matchRunCounter}` : '';
+  const alhamdanIsTrailing =
+    alhamdanActivePlayers.length >= 2 &&
+    alhamdanMyRank > 0 &&
+    alhamdanLeaderScore > alhamdanMyScore &&
+    alhamdanMyRank >= Math.ceil(alhamdanActivePlayers.length / 2);
+  const alhamdanIsEliminatedInMafia = Boolean(
+    room?.gameId === 'mafia_no_hakam' &&
+      room.mafia &&
+      room.mafia.phase !== 'setup' &&
+      room.mafia.phase !== 'role_reveal' &&
+      !room.mafia.aliveIds.includes(localPlayerId)
+  );
+  const alhamdanIsCaughtSpy = Boolean(
+    room?.gameId === 'barrah_salfa' &&
+      room.barrah?.phase === 'final_chance' &&
+      room.barrah?.spyId === localPlayerId
+  );
+  const alhamdanIsAlmostLosing = Boolean(
+    room?.status === 'playing' &&
+      alhamdanMyPlayer &&
+      (alhamdanIsTrailing || alhamdanIsEliminatedInMafia || alhamdanIsCaughtSpy)
+  );
+  const canUseAlhamdanNow = Boolean(
+    alhamdanArmed &&
+      alhamdanIsAlmostLosing &&
+      alhamdanMatchRunKey &&
+      alhamdanUsedKey !== alhamdanMatchRunKey
+  );
+
+  useEffect(() => {
+    if (
+      canUseAlhamdanNow &&
+      alhamdanMatchRunKey &&
+      alhamdanAutoOpenedKey !== alhamdanMatchRunKey &&
+      !showAlhamdanPage
+    ) {
+      setAlhamdanAutoOpenedKey(alhamdanMatchRunKey);
+      setShowAlhamdanPage(true);
+    }
+  }, [canUseAlhamdanNow, alhamdanMatchRunKey, alhamdanAutoOpenedKey, showAlhamdanPage]);
 
   useEffect(() => {
     const client = new JamrSocketClient({
@@ -382,8 +455,47 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
       onExit();
     };
 
+    const handleApplyAlhamdanPerk = (perkId: AlhamdanPerkId) => {
+      sendAction({ type: 'alhamdan_cheat', code: 'alhamdan', perkId });
+      setAlhamdanUsedKey(alhamdanMatchRunKey);
+      setShowAlhamdanPage(false);
+      onNotification?.({
+        id: `alhamdan_used_${Date.now()}`,
+        type: 'system',
+        title: 'تم تطبيق الكود السري (alhamdan)',
+        body: 'تم تفعيل ميزة الإنقاذ بنجاح وعدت إلى المباراة!',
+        createdAt: Date.now(),
+        read: false,
+      });
+    };
+
     return (
       <div className="relative">
+        {showAlhamdanPage && (
+          <AlhamdanCheatPage
+            myScore={alhamdanMyScore}
+            leaderName={alhamdanLeader?.name || 'المتصدر'}
+            leaderScore={alhamdanLeaderScore}
+            myRank={alhamdanMyRank || alhamdanActivePlayers.length}
+            totalPlayers={alhamdanActivePlayers.length}
+            onSelectPerk={handleApplyAlhamdanPerk}
+            onSkip={() => setShowAlhamdanPage(false)}
+          />
+        )}
+
+        {canUseAlhamdanNow && !showAlhamdanPage && (
+          <button
+            type="button"
+            onClick={() => {
+              SoundFX.playClick();
+              setShowAlhamdanPage(true);
+            }}
+            className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-full bg-gradient-to-l from-[#7C1212] to-[#B92222] border-2 border-[#F5C451] text-[#FDE68A] font-black text-xs shadow-xl cursor-pointer"
+          >
+            كود سري: alhamdan
+          </button>
+        )}
+
         {room.gameId === 'broken_tv' && (
           <BrokenTvEngine
             mode="online"
