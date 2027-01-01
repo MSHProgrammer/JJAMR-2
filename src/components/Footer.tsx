@@ -13,7 +13,7 @@ export const Footer: React.FC<FooterProps> = ({ onOpenReport }) => {
       <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-2.5 text-sm text-[#5A3E32] font-bold">
           <JamrFlameLogo size={26} />
-          <span>منصة جَمْر | JAMR — ألعاب جماعية مجانية بالكامل 100% للأبد</span>
+          <span>منصة جَمْر | JAMR — ألعاب جماعية مجانية بالكامل 100% </span>
           <Sparkles className="w-4 h-4 text-amber-500 hidden sm:inline" />
         </div>
 

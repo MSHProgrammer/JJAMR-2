@@ -31,6 +31,7 @@ import { FriendsAndNotificationsModal } from './components/FriendsAndNotificatio
 import { JamrLiveStudio } from './components/JamrLiveStudio';
 import { AdminPerksModal } from './components/AdminPerksModal';
 import { HackerMatrixOverlay } from './components/HackerMatrixOverlay';
+import { MouseTrailOverlay } from './components/MouseTrailOverlay';
 import { CharacterReactionProvider } from './context/CharacterReactionContext';
 import {
   applyThemeConfig,
@@ -39,10 +40,12 @@ import {
   loadGalaxyMode,
   loadHackerMode,
   loadLiveModeUnlocked,
+  loadMouseMode,
   loadThemeConfig,
   saveEduMode,
   saveGalaxyMode,
   saveHackerMode,
+  saveMouseMode,
   saveLiveModeUnlocked,
 } from './utils/themeManager';
 import {
@@ -148,6 +151,7 @@ export default function App() {
   const [eduMode, setEduMode] = useState<boolean>(() => loadEduMode());
   const [galaxyMode, setGalaxyMode] = useState<boolean>(() => loadGalaxyMode());
   const [hackerMode, setHackerMode] = useState<boolean>(() => loadHackerMode());
+  const [mouseMode, setMouseMode] = useState<boolean>(() => loadMouseMode());
   const [liveUnlocked, setLiveUnlocked] = useState<boolean>(() => loadLiveModeUnlocked());
   const [adminUnlocked, setAdminUnlocked] = useState<boolean>(() => {
     try {
@@ -710,6 +714,26 @@ export default function App() {
     });
   };
 
+  const handleActivateMouseMode = () => {
+    saveMouseMode(true);
+    setMouseMode(true);
+    SoundFX.playCorrect();
+    handleIncomingNotification({
+      id: `mouse_mode_on_${Date.now()}`,
+      type: 'system',
+      title: 'تم تفعيل الماوس البرتقالي (mouse)',
+      body: 'اسحب إصبعك أو حرّك المؤشر لتجربة ذيل الماوس البرتقالي.',
+      createdAt: Date.now(),
+      read: false,
+    });
+  };
+
+  const handleRemoveMouseMode = () => {
+    saveMouseMode(false);
+    setMouseMode(false);
+    SoundFX.playClick();
+  };
+
   const handleUnlockAdmin = (token: string | null) => {
     try {
       window.localStorage.setItem('jamr_admin_unlocked_v1', 'true');
@@ -819,11 +843,21 @@ export default function App() {
   return (
     <CharacterReactionProvider>
       <div className="min-h-screen flex flex-col bg-transparent text-[#23140E] relative">
+        <MouseTrailOverlay
+          virtualMouseEnabled={mouseMode}
+          onDisableVirtualMouse={handleRemoveMouseMode}
+        />
         {hackerMode && view.kind !== 'live' && view.kind !== 'whj' && (
           <HackerMatrixOverlay />
         )}
         {galaxyMode && !hackerMode && view.kind !== 'live' && view.kind !== 'whj' && (
           <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+            <img
+              src="/assets/galaxy_bg_clean.jpg"
+              alt=""
+              className="w-full h-full object-cover opacity-85 scale-105"
+            />
+            <div className="absolute inset-0 bg-gradient-to-b from-[#050312]/45 via-transparent to-[#050312]/70" />
             <span className="absolute top-[12%] left-[10%] w-1.5 h-1.5 rounded-full bg-white shadow-[0_0_12px_#fff] animate-pulse" />
             <span className="absolute top-[22%] right-[16%] w-1 h-1 rounded-full bg-cyan-300 shadow-[0_0_10px_#22D3EE] animate-pulse" />
             <span className="absolute top-[48%] left-[24%] w-1 h-1 rounded-full bg-fuchsia-300 shadow-[0_0_10px_#E879F9] animate-pulse" />
@@ -874,6 +908,8 @@ export default function App() {
           onRemoveGalaxyMode={handleRemoveGalaxyMode}
           hackerMode={hackerMode}
           onRemoveHackerMode={handleRemoveHackerMode}
+          mouseMode={mouseMode}
+          onRemoveMouseMode={handleRemoveMouseMode}
           adminUnlocked={adminUnlocked}
           onOpenAdminPanel={() => setShowAdminModal(true)}
           liveUnlocked={liveUnlocked}
@@ -911,7 +947,7 @@ export default function App() {
           </div>
         )}
 
-        <main className="flex-1">
+        <main className="flex-1 relative z-10">
           {view.kind === 'home' && (
             <HomeScreen
               games={visibleGames}
@@ -920,6 +956,7 @@ export default function App() {
               playerAvatarBg={playerAvatarBg}
               plusStatus={plusStatus}
               eduMode={eduMode}
+              galaxyMode={galaxyMode}
               onUpdatePlayerName={handleSaveName}
               onUpdatePlayerAvatar={handleSaveAvatar}
               onUpdatePlayerAvatarBg={handleSaveAvatarBg}
@@ -1154,6 +1191,10 @@ export default function App() {
             onActivateHackerMode={() => {
               setShowSecretCodesModal(false);
               handleActivateHackerMode();
+            }}
+            onActivateMouseMode={() => {
+              setShowSecretCodesModal(false);
+              handleActivateMouseMode();
             }}
             onUnlockAdmin={(tok) => {
               setShowSecretCodesModal(false);

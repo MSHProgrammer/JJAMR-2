@@ -1,11 +1,11 @@
 @import "tailwindcss";
 
 :root {
-  --jamr-bg: #FFFBF5;
+  --jamr-bg: #FDF6EC;
   --jamr-surface: #FFFFFF;
-  --jamr-primary: #F97316;
-  --jamr-accent: #F59E0B;
-  --jamr-text: #23140E;
+  --jamr-primary: #B92222;
+  --jamr-accent: #EF4136;
+  --jamr-text: #2A0E0E;
 }
 
 @layer base {
@@ -18,9 +18,9 @@
     font-family: 'Alexandria', 'Readex Pro', system-ui, sans-serif;
     background-color: var(--jamr-bg);
     background-image:
-      radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--jamr-accent) 18%, transparent), transparent 36%),
-      radial-gradient(circle at 88% 12%, color-mix(in srgb, var(--jamr-primary) 14%, transparent), transparent 34%),
-      radial-gradient(circle at 50% 90%, color-mix(in srgb, var(--jamr-primary) 9%, transparent), transparent 40%);
+      radial-gradient(circle at 12% 8%, color-mix(in srgb, var(--jamr-accent) 13%, transparent), transparent 36%),
+      radial-gradient(circle at 88% 12%, color-mix(in srgb, var(--jamr-primary) 11%, transparent), transparent 34%),
+      radial-gradient(circle at 50% 90%, color-mix(in srgb, var(--jamr-primary) 7%, transparent), transparent 40%);
     color: var(--jamr-text);
     transition: background-color 0.25s ease, color 0.25s ease;
   }
@@ -28,6 +28,123 @@
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
+}
+
+/* Keep custom orange cursor across the entire site, including clickable elements (overrides Tailwind .cursor-pointer) */
+html,
+body,
+*,
+*::before,
+*::after {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M4 3L23.5 14L14.5 16.2L11.2 24.5L4 3Z' fill='%23F97316' stroke='%239A3412' stroke-width='2.4' stroke-linejoin='round'/%3E%3C/svg%3E") 4 3, auto !important;
+}
+
+button,
+button *,
+a,
+a *,
+select,
+select *,
+label,
+label *,
+summary,
+[role="button"],
+[role="button"] *,
+[tabindex]:not([tabindex="-1"]),
+.cursor-pointer,
+.cursor-pointer *,
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"],
+input[type="submit"],
+input[type="button"],
+input[type="color"] {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M4 3L23.5 14L14.5 16.2L11.2 24.5L4 3Z' fill='%23FB923C' stroke='%237C2D12' stroke-width='2.6' stroke-linejoin='round'/%3E%3C/svg%3E") 4 3, pointer !important;
+}
+
+button:disabled,
+button:disabled *,
+[disabled],
+.cursor-not-allowed,
+.cursor-not-allowed * {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='28' height='28' viewBox='0 0 28 28'%3E%3Cpath d='M4 3L23.5 14L14.5 16.2L11.2 24.5L4 3Z' fill='%23FDBA74' stroke='%239A3412' stroke-width='2.4' stroke-linejoin='round' opacity='0.65'/%3E%3C/svg%3E") 4 3, not-allowed !important;
+}
+
+input[type="text"],
+input[type="search"],
+input[type="email"],
+input[type="password"],
+input[type="number"],
+textarea {
+  cursor: text !important;
+}
+
+/* Harmonize default Jamr UI with the new crimson / flame-red / warm-cream logo */
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) header,
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) footer {
+  border-color: rgba(185, 34, 34, 0.22) !important;
+}
+
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .from-\[\#FFF1D6\] {
+  --tw-gradient-from: #FDECE4 !important;
+}
+
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .via-\[\#FFF9EE\] {
+  --tw-gradient-via: #FFF4E6 !important;
+}
+
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .to-\[\#FFE7D4\] {
+  --tw-gradient-to: #FADBD3 !important;
+}
+
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .from-orange-500,
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .from-orange-600,
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .from-\[\#FF6B00\],
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .bg-orange-500,
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .bg-\[\#FF6B00\] {
+  --tw-gradient-from: #B92222 !important;
+  background-color: #B92222 !important;
+}
+
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .via-red-500,
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .via-\[\#FF7B1C\] {
+  --tw-gradient-via: #D92D26 !important;
+}
+
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .to-amber-500,
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .to-orange-500,
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .to-\[\#FFB703\],
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .to-\[\#E62E1B\] {
+  --tw-gradient-to: #EF4136 !important;
+}
+
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .text-orange-600,
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .text-orange-700,
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .text-orange-800,
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .text-\[\#D9480F\] {
+  color: #B92222 !important;
+}
+
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .text-orange-500 {
+  color: #EF4136 !important;
+}
+
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .text-\[\#23140E\],
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .text-\[\#24141D\] {
+  color: #2A0E0E !important;
+}
+
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .border-amber-200,
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .border-amber-200\/90,
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .border-amber-300,
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .border-orange-200,
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .border-orange-300 {
+  border-color: rgba(185, 34, 34, 0.24) !important;
+}
+
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .bg-amber-300\/25,
+html:not([data-jamr-themed="true"]):not([data-jamr-live="true"]) .bg-orange-400\/20 {
+  background-color: rgba(239, 65, 54, 0.14) !important;
 }
 
 /* Full-site Custom Theme Overrides for Jamr Plus subscribers (can completely transform the entire palette) */
@@ -224,15 +341,17 @@ html[data-jamr-live="true"] footer .text-\[\#6B4E40\] {
 html[data-jamr-galaxy="true"] body {
   background-color: #050312 !important;
   background-image:
-    radial-gradient(ellipse at 18% 12%, rgba(139, 92, 246, 0.34), transparent 44%),
-    radial-gradient(ellipse at 85% 20%, rgba(34, 211, 238, 0.22), transparent 42%),
-    radial-gradient(ellipse at 50% 88%, rgba(217, 70, 239, 0.24), transparent 46%),
-    radial-gradient(1.5px 1.5px at 20px 30px, #ffffff, transparent),
-    radial-gradient(1.5px 1.5px at 110px 70px, rgba(196, 181, 253, 0.9), transparent) !important;
-  background-size: 100% 100%, 100% 100%, 100% 100%, 160px 160px, 210px 210px !important;
-  background-attachment: fixed !important;
+    radial-gradient(ellipse at 50% 50%, rgba(139, 92, 246, 0.16), rgba(5, 3, 18, 0.62) 72%),
+    url('/assets/galaxy_bg_clean.jpg') !important;
+  background-size: cover, cover !important;
+  background-position: center, center !important;
+  background-attachment: fixed, fixed !important;
+  background-repeat: no-repeat, no-repeat !important;
   color: #F5F3FF !important;
-  animation: galaxyDrift 60s linear infinite;
+}
+
+html[data-jamr-galaxy="true"] #root > div {
+  background-color: transparent !important;
 }
 
 html[data-jamr-galaxy="true"] header,
@@ -260,10 +379,11 @@ html[data-jamr-galaxy="true"] .bg-\[\#FFF4E0\],
 html[data-jamr-galaxy="true"] .bg-\[\#FFF3DF\],
 html[data-jamr-galaxy="true"] .bg-amber-50,
 html[data-jamr-galaxy="true"] .bg-amber-100 {
-  background-color: rgba(17, 12, 42, 0.88) !important;
+  background-color: rgba(14, 10, 36, 0.78) !important;
   color: #F5F3FF !important;
-  border-color: rgba(139, 92, 246, 0.4) !important;
-  box-shadow: 0 0 24px -10px rgba(139, 92, 246, 0.45);
+  border-color: rgba(139, 92, 246, 0.42) !important;
+  backdrop-filter: blur(12px);
+  box-shadow: 0 0 26px -10px rgba(139, 92, 246, 0.5);
 }
 
 html[data-jamr-galaxy="true"] .from-\[\#FFF1D6\],

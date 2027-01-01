@@ -9,6 +9,7 @@ import { BarrahSalfaEngine } from './games/BarrahSalfaEngine';
 import { MafiaNoHakamEngine } from './games/MafiaNoHakamEngine';
 import { SmartDetectiveEngine } from './games/SmartDetectiveEngine';
 import { GuessPriceEngine } from './games/GuessPriceEngine';
+import { getGameIconImage } from '../data/gameIcons';
 
 interface OfflineGameRunnerProps {
   game: GameConfig;
@@ -107,7 +108,18 @@ export const OfflineGameRunner: React.FC<OfflineGameRunnerProps> = ({
           <div className="rounded-3xl bg-white border-2 border-amber-200 p-7 shadow-lg space-y-5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <span className="text-4xl">{game.icon}</span>
+                {(() => {
+                  const iconImg = getGameIconImage(game);
+                  return iconImg ? (
+                    <img
+                      src={iconImg}
+                      alt={game.title}
+                      className="w-12 h-12 rounded-xl object-cover bg-[#240407] shrink-0"
+                    />
+                  ) : (
+                    <span className="text-4xl">{game.icon}</span>
+                  );
+                })()}
                 <div>
                   <h2 className="text-2xl font-black text-[#23140E]">{game.title}</h2>
                   <p className="text-xs text-orange-600 font-bold">{game.subtitle}</p>

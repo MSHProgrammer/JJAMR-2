@@ -117,7 +117,7 @@ function loadAndReconcileStore(): DataStoreSnapshot {
   }
 
   const games = reconcileById(DEFAULT_GAMES, parsed.games)
-    .filter((g) => g.id !== 'dub_mic')
+    .filter((g) => g.id !== 'dub_mic' && g.id !== 'sound_mimic')
     .map((g) => {
       const cleanedTags = Array.isArray(g.tags)
         ? g.tags
@@ -133,6 +133,7 @@ function loadAndReconcileStore(): DataStoreSnapshot {
           ? {
               bgGradient: defaultMatch.bgGradient,
               accentColor: defaultMatch.accentColor,
+              ...(defaultMatch.imageUrl ? { imageUrl: defaultMatch.imageUrl } : {}),
             }
           : {}),
         ...(g.id === 'jamrain' && defaultMatch
@@ -144,15 +145,6 @@ function loadAndReconcileStore(): DataStoreSnapshot {
             }
           : {}),
       };
-      if (g.id === 'sound_mimic' && (!Array.isArray(parsed.games) || parsed.games.length === 0)) {
-        return {
-          ...baseGame,
-          isActive: false,
-          underMaintenance: true,
-          supportsOffline: false,
-          supportsOnline: false,
-        };
-      }
       return baseGame;
     });
 
@@ -1359,7 +1351,7 @@ function redeemCheatOnServer(body: Record<string, unknown>): { status: number; j
     };
   }
 
-  if (rawCode.toLowerCase() === 'admin2') {
+  if (rawCode.toLowerCase() === 'admin1029') {
     const token = crypto.randomBytes(32).toString('hex');
     adminTokens.set(token, Date.now() + 12 * 60 * 60 * 1000);
     return {
@@ -1391,6 +1383,17 @@ function redeemCheatOnServer(body: Record<string, unknown>): { status: number; j
         ok: true,
         kind: 'hacker_mode',
         message: 'تم اختراق النظام... وضع الهكر 1010 مفعّل!',
+      },
+    };
+  }
+
+  if (normalizedCode === 'mouse') {
+    return {
+      status: 200,
+      json: {
+        ok: true,
+        kind: 'mouse_mode',
+        message: 'تم تفعيل الماوس البرتقالي الافتراضي لتجربة الذيل!',
       },
     };
   }

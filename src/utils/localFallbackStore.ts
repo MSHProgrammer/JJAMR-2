@@ -62,7 +62,7 @@ export function loadLocalStoreSnapshot(): DataStoreSnapshot {
 
   const games: GameConfig[] = (Array.isArray(overrides.games) && overrides.games.length > 0
     ? overrides.games
-    : DEFAULT_GAMES).filter((g) => g.id !== 'dub_mic');
+    : DEFAULT_GAMES).filter((g) => g.id !== 'dub_mic' && g.id !== 'sound_mimic');
 
   const defaultTopicMap = new Map(DEFAULT_100_TOPICS.map((t) => [t.id, t]));
   const topics = (

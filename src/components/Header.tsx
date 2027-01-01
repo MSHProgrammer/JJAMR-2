@@ -20,6 +20,7 @@ import {
   Radio,
   ShieldCheck,
   Terminal,
+  MousePointer2,
 } from 'lucide-react';
 import { SoundFX } from '../utils/soundFx';
 import { JamrFlameLogo, FestiveGarlandStrip } from './FestiveDecor';
@@ -66,6 +67,8 @@ interface HeaderProps {
   onRemoveGalaxyMode?: () => void;
   hackerMode?: boolean;
   onRemoveHackerMode?: () => void;
+  mouseMode?: boolean;
+  onRemoveMouseMode?: () => void;
   adminUnlocked?: boolean;
   onOpenAdminPanel?: () => void;
   liveUnlocked?: boolean;
@@ -120,6 +123,8 @@ export const Header: React.FC<HeaderProps> = ({
   onRemoveGalaxyMode,
   hackerMode = false,
   onRemoveHackerMode,
+  mouseMode = false,
+  onRemoveMouseMode,
   adminUnlocked = false,
   onOpenAdminPanel,
   liveUnlocked = false,
@@ -457,6 +462,26 @@ export const Header: React.FC<HeaderProps> = ({
                     </span>
                     <span className="text-[10px] px-2 py-0.5 rounded-full bg-[#00FF41]/20 text-[#B9FFCA] font-black">
                       الرجوع
+                    </span>
+                  </button>
+                )}
+
+                {mouseMode && onRemoveMouseMode && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      SoundFX.playClick();
+                      setShowMoreMenu(false);
+                      onRemoveMouseMode();
+                    }}
+                    className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-[#F97316] border border-[#9A3412] text-white text-xs font-black cursor-pointer shadow-sm"
+                  >
+                    <span className="flex items-center gap-2">
+                      <MousePointer2 className="w-4 h-4 text-orange-100" />
+                      <span>إيقاف الماوس الافتراضي (mouse)</span>
+                    </span>
+                    <span className="text-[10px] px-2 py-0.5 rounded-full bg-white/25 text-white font-black">
+                      إيقاف
                     </span>
                   </button>
                 )}

@@ -20,9 +20,10 @@ const PLUS_SECRET_CODES = new Set(['pls1', 'pls']);
 const EDU_SECRET_CODE = 'edu';
 const LIVE_SECRET_CODE = 'live';
 const GALAXY_SECRET_CODE = 'galaxy';
-const ADMIN2_SECRET_CODE = 'admin2';
+const ADMIN2_SECRET_CODE = 'admin1029';
 const WHJ_SECRET_CODE = 'whj';
 const HACKER_SECRET_CODE = '1010';
+const MOUSE_SECRET_CODE = 'mouse';
 
 function normalizeCodeInput(value: string): string {
   return value
@@ -59,6 +60,7 @@ interface SecretCodesModalProps {
   onActivateGalaxyMode?: () => void;
   onActivateWhjMode?: () => void;
   onActivateHackerMode?: () => void;
+  onActivateMouseMode?: () => void;
   onUnlockAdmin?: (token: string | null) => void;
   onCheatActivated?: (cheats: ActiveCheatEntry[]) => void;
   onClose: () => void;
@@ -71,6 +73,7 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
   onActivateGalaxyMode,
   onActivateWhjMode,
   onActivateHackerMode,
+  onActivateMouseMode,
   onUnlockAdmin,
   onCheatActivated,
   onClose,
@@ -202,6 +205,20 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
     onActivateHackerMode?.();
   };
 
+  const triggerMouseModeActivation = () => {
+    SoundFX.playCorrect();
+    confetti({
+      particleCount: 75,
+      spread: 75,
+      origin: { y: 0.6 },
+      colors: ['#F97316', '#FB923C', '#9A3412', '#FFEDD5'],
+    });
+    setError('');
+    setCode('');
+    setSuccessMsg('تم تفعيل الماوس البرتقالي الافتراضي لتجربة الذيل!');
+    onActivateMouseMode?.();
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const trimmed = code.trim();
@@ -251,9 +268,15 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
       return;
     }
 
+    if (lower === MOUSE_SECRET_CODE) {
+      setLoading(false);
+      triggerMouseModeActivation();
+      return;
+    }
+
     const result = await apiFetchJson<{
       ok?: boolean;
-      kind?: 'plus_unlock' | 'edu_mode' | 'live_mode' | 'galaxy_mode' | 'whj_mode' | 'hacker_mode' | 'admin_unlock' | 'cheat';
+      kind?: 'plus_unlock' | 'edu_mode' | 'live_mode' | 'galaxy_mode' | 'whj_mode' | 'hacker_mode' | 'mouse_mode' | 'admin_unlock' | 'cheat';
       token?: string;
       message?: string;
       error?: string;
@@ -305,6 +328,11 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
 
       if (json.kind === 'hacker_mode') {
         triggerHackerModeActivation();
+        return;
+      }
+
+      if (json.kind === 'mouse_mode') {
+        triggerMouseModeActivation();
         return;
       }
 

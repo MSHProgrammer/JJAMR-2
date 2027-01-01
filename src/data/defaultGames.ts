@@ -19,6 +19,7 @@ export const DEFAULT_GAMES: GameConfig[] = [
     description:
       'اللعبة الكوميدية الأشهر للجمعات! تبدأ بجملة مضحكة، يرسمها اللي بعدك، ويخمّنها الثالث، وفي النهاية تضحكون على الإشارة كيف تخربت!',
     icon: '📺',
+    imageUrl: '/assets/game_icons/broken_tv.png',
     category: 'رسم وكوميديا',
     minPlayers: 3,
     maxPlayers: 12,
@@ -46,6 +47,7 @@ export const DEFAULT_GAMES: GameConfig[] = [
     description:
       'تحدي الطفولة الأسطوري بنسخة جَمْر الذكية: تصحيح تلقائي للهمزات والتاء المربوطة، زر ستوب المباشر، ونظام حكم واعتراضات فوري.',
     icon: '🔤',
+    imageUrl: '/assets/game_icons/ism_hayawan.png',
     category: 'سرعة وكلمات',
     minPlayers: 2,
     maxPlayers: 100,
@@ -73,6 +75,7 @@ export const DEFAULT_GAMES: GameConfig[] = [
     description:
       'مسابقة الفريقين الاحترافية! يسمّي كل فريق نفسه ويختار 3 مواضيع من مكتبة الـ 123 موضوع، ثم يتنافسون على لوحة الـ 36 خانة بأسئلة متدرجة أو المستوى الأسطوري بدون تكرار!',
     icon: '🔥',
+    imageUrl: '/assets/game_icons/jamrain.png',
     category: 'مسابقات وفرق',
     minPlayers: 2,
     maxPlayers: 20,
@@ -100,6 +103,7 @@ export const DEFAULT_GAMES: GameConfig[] = [
     description:
       'لعبة الحروف الشهيرة! يتسابق الفريقان البرتقالي والأخضر لربط ضفتي اللوحة عبر الإجابة عن أسئلة تبدأ بحرف الخلية.',
     icon: '🐝',
+    imageUrl: '/assets/game_icons/huroof_jamr.png',
     category: 'تحدي وذكاء',
     minPlayers: 2,
     maxPlayers: 16,
@@ -127,6 +131,7 @@ export const DEFAULT_GAMES: GameConfig[] = [
     description:
       'الجميع يعرفون الكلمة السرية إلا شخصاً واحداً "برا السالفة"! اسألوا بذكاء وصوتوا بتركيز دون كشف الكلمة.',
     icon: '🕵️',
+    imageUrl: '/assets/game_icons/barrah_salfa.png',
     category: 'خداع وذكاء',
     minPlayers: 3,
     maxPlayers: 16,
@@ -154,6 +159,7 @@ export const DEFAULT_GAMES: GameConfig[] = [
     description:
       'لا داعي لتضحية أحد اللاعبين بدور الحكم! التطبيق يدير توزيع الأدوار والليل والنهار والطبيب والمحقق والتصويت تلقائياً.',
     icon: '🎭',
+    imageUrl: '/assets/game_icons/mafia_no_hakam.png',
     category: 'غموض واستنتاج',
     minPlayers: 3,
     maxPlayers: 16,
@@ -181,7 +187,7 @@ export const DEFAULT_GAMES: GameConfig[] = [
     description:
       'تجربة تحقيق وغموض سينمائية فاخرة بأسلوب النوار! افحص مسرح القضية، استجوب المشتبه بهم، اربط الأدلة بالخيوط الحمراء على لوحة التحقيق، واكشف الجاني الحقيقي قبل الجميع.',
     icon: '🔍',
-    imageUrl: '/assets/detective/hero_desk.jpg',
+    imageUrl: '/assets/game_icons/smart_detective.png',
     category: 'تحقيق وغموض',
     minPlayers: 1,
     maxPlayers: 12,
@@ -203,39 +209,13 @@ export const DEFAULT_GAMES: GameConfig[] = [
     specialMechanic: 'لوحة تحقيق تفاعلية بالخيوط الحمراء، استجواب ديناميكي، خط زمني، وتصويت اتهام سري في الغرف الأونلاين.',
   },
   {
-    id: 'sound_mimic',
-    title: 'تقليد الأصوات',
-    subtitle: 'تحدي تقليد المؤثرات والأصوات الشهيرة مع التسجيل!',
-    description:
-      'اسمع الصوت الأصلي وحاول تقليده بأقرب نبرة وإيقاع ليصوّت أصدقاؤك على أطرف وأدق تقليد في الجلسة.',
-    icon: '🎙️',
-    category: 'صوت وكوميديا',
-    minPlayers: 3,
-    maxPlayers: 12,
-    duration: '10-15 دقيقة',
-    difficulty: 'حماسية',
-    tags: ['قريباً', 'تحت الصيانة'],
-    supportsOffline: false,
-    supportsOnline: false,
-    isActive: false,
-    underMaintenance: true,
-    maintenanceNote: 'نقوم حالياً بتطوير محرك تنقية الصوت ومكتبة المؤثرات العربية لتقديم تجربة استثنائية قريباً.',
-    bgGradient: 'from-slate-700/40 via-zinc-800/40 to-stone-900/40',
-    accentColor: '#64748B',
-    rules: [
-      'يستمع اللاعب إلى مقطع صوتي قصير من مكتبة جَمْر.',
-      'يقوم بتقليد الصوت عبر الميكروفون خلال العد التنازلي.',
-      'يتم تقييم التقليد والتصويت بين اللاعبين.',
-    ],
-    specialMechanic: 'محرك استوديو الصوت قيد التحديث والتطوير حالياً.',
-  },
-  {
     id: 'guess_price',
     title: 'خمّن السعر',
     subtitle: 'صور ومواصفات حقيقية من أشهر المتاجر — من الأقرب للسعر؟',
     description:
       'تحدي تخمين الأسعار الحماسية! اختر المتجر (حراج، أمازون، نون، شي إن، علي إكسبرس) والموضوع، شاهد صورة المنتج ومواصفاته دون السعر، ثم اكشف السعر واختر الفريق الفائز!',
     icon: '🏷️',
+    imageUrl: '/assets/game_icons/guess_price.png',
     category: 'تخمين ومنافسة',
     minPlayers: 2,
     maxPlayers: 10,

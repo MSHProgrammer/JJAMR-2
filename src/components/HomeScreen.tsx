@@ -31,6 +31,7 @@ import {
 import { isPlusActive } from '../utils/plusManager';
 import { PlayerNameWithPlus } from './PlusBadge';
 import { EduModeHub } from './EduModeHub';
+import { getGameIconImage } from '../data/gameIcons';
 
 interface HomeScreenProps {
   games: GameConfig[];
@@ -49,6 +50,7 @@ interface HomeScreenProps {
   onSelectOnlineJoin: () => void;
   onShowMaintenance: (game: GameConfig) => void;
   eduMode?: boolean;
+  galaxyMode?: boolean;
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
@@ -68,6 +70,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onSelectOnlineJoin,
   onShowMaintenance,
   eduMode = false,
+  galaxyMode = false,
 }) => {
   const [filter, setFilter] = useState<'all' | 'offline' | 'online'>('all');
   const [editingHeroName, setEditingHeroName] = useState(false);
@@ -357,7 +360,7 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
 
           {/* Festive Hero SVG Illustration */}
           <div className="shrink-0">
-            <FestiveHeroArtwork />
+            <FestiveHeroArtwork galaxyMode={galaxyMode} />
           </div>
         </div>
       </section>
@@ -483,36 +486,48 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => e.key === 'Enter' && handleCardClick(game)}
-                className={`group relative rounded-3xl bg-white border-2 transition-all duration-200 overflow-hidden flex flex-col justify-between cursor-pointer ${
+                className={`group relative rounded-3xl bg-gradient-to-b from-[#B92222] via-[#9E1A1A] to-[#7C1212] border-2 transition-all duration-200 overflow-hidden flex flex-col justify-between cursor-pointer ${
                   locked
-                    ? 'border-amber-200 opacity-85 hover:border-amber-400 shadow-sm'
-                    : 'border-amber-200/80 hover:border-orange-400 shadow-[0_12px_30px_-16px_rgba(249,115,22,0.28)] hover:shadow-[0_18px_40px_-14px_rgba(249,115,22,0.38)]'
+                    ? 'border-[#F5C451]/40 opacity-85 hover:border-[#F5C451]/70 shadow-md'
+                    : 'border-[#F5C451]/55 hover:border-[#FDE68A] shadow-[0_14px_32px_-14px_rgba(124,18,18,0.55)] hover:shadow-[0_20px_42px_-12px_rgba(185,34,34,0.65)]'
                 }`}
               >
                 {/* Visual Top Header */}
-                <div className={`relative h-36 bg-[#FFF4E0] p-5 flex items-center justify-between overflow-hidden`}>
-                  <div className={`absolute inset-0 bg-gradient-to-br ${game.bgGradient} opacity-75 pointer-events-none`} />
-                  <div className="relative z-10 w-20 h-20 rounded-2xl bg-white border-2 border-white shadow-md flex items-center justify-center overflow-hidden shrink-0">
-                    {game.imageUrl ? (
-                      <img
-                        src={game.imageUrl}
-                        alt={game.title}
-                        referrerPolicy="no-referrer"
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <span className="text-5xl select-none">{game.icon}</span>
-                    )}
-                  </div>
+                <div className="relative h-36 bg-gradient-to-br from-[#680D12] via-[#8F1616] to-[#B92222] p-5 flex items-center justify-between overflow-hidden border-b border-[#F5C451]/25">
+                  <div className="absolute -top-10 -left-10 w-36 h-36 rounded-full bg-[#F5C451]/15 blur-2xl pointer-events-none" />
+                  <div className="absolute -bottom-8 -right-8 w-28 h-28 rounded-full bg-[#EF4136]/25 blur-xl pointer-events-none" />
+                  {(() => {
+                    const iconImg = getGameIconImage(game);
+                    return (
+                      <div
+                        className={`relative z-10 w-20 h-20 rounded-2xl border-2 shadow-lg flex items-center justify-center overflow-hidden shrink-0 ${
+                          iconImg
+                            ? 'bg-[#240407] border-[#F5C451]/70 shadow-black/35'
+                            : 'bg-[#FFF4E6] border-[#FDE68A]'
+                        }`}
+                      >
+                        {iconImg ? (
+                          <img
+                            src={iconImg}
+                            alt={game.title}
+                            referrerPolicy="no-referrer"
+                            className="w-full h-full object-cover"
+                          />
+                        ) : (
+                          <span className="text-5xl select-none">{game.icon}</span>
+                        )}
+                      </div>
+                    );
+                  })()}
 
                   <div className="relative z-10 flex flex-col items-end gap-1.5">
                     {locked ? (
-                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-amber-400 text-[#23140E] text-xs font-black shadow">
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-[#FDE68A] text-[#3B0A0D] text-xs font-black shadow">
                         <Wrench className="w-3.5 h-3.5" />
                         <span>تحت التعديل والصيانة</span>
                       </span>
                     ) : (
-                      <span className="text-xs font-black text-[#23140E] bg-white/90 backdrop-blur-xs px-3 py-1.5 rounded-xl border border-amber-200 shadow-xs">
+                      <span className="text-xs font-black text-[#FFF4E6] bg-[#3B0A0D]/55 backdrop-blur-xs px-3 py-1.5 rounded-xl border border-[#F5C451]/45 shadow-xs">
                         {game.tags[0] || game.category}
                       </span>
                     )}
@@ -523,36 +538,36 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                 <div className="p-5 flex-1 flex flex-col justify-between space-y-4">
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-xl font-black text-[#23140E] group-hover:text-orange-600 transition-colors">
+                      <h3 className="text-xl font-black text-[#FFFFFF] group-hover:text-[#FDE68A] transition-colors">
                         {game.title}
                       </h3>
-                      <span className="text-xs font-bold text-[#7C5D4F] bg-[#FFF7ED] px-2.5 py-1 rounded-lg border border-amber-100">
+                      <span className="text-xs font-extrabold text-[#FDE68A] bg-[#4A0D10]/55 px-2.5 py-1 rounded-lg border border-[#F5C451]/35 shrink-0">
                         {game.category}
                       </span>
                     </div>
-                    <p className="text-xs font-extrabold text-orange-600">{game.subtitle}</p>
-                    <p className="text-xs sm:text-sm text-[#5A3E32] font-readex leading-relaxed line-clamp-2">
+                    <p className="text-xs font-extrabold text-[#FDE68A]">{game.subtitle}</p>
+                    <p className="text-xs sm:text-sm text-[#FFF4E6]/90 font-readex leading-relaxed line-clamp-2">
                       {game.description}
                     </p>
                   </div>
 
-                  <div className="pt-3 border-t border-amber-100 space-y-3">
-                    <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-[#6B4E40]">
+                  <div className="pt-3 border-t border-[#F5C451]/25 space-y-3">
+                    <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-[#FFF4E6]/90">
                       <span className="inline-flex items-center gap-1">
-                        <Users className="w-3.5 h-3.5 text-orange-500" />
+                        <Users className="w-3.5 h-3.5 text-[#FDE68A]" />
                         <span className="tabular-nums">{game.minPlayers}–{game.maxPlayers}</span> لاعب
                       </span>
-                      <span aria-hidden="true">·</span>
+                      <span aria-hidden="true" className="text-[#F5C451]/60">·</span>
                       <span className="inline-flex items-center gap-1">
-                        <Clock className="w-3.5 h-3.5 text-teal-600" />
+                        <Clock className="w-3.5 h-3.5 text-[#FDE68A]" />
                         {game.duration}
                       </span>
-                      <span aria-hidden="true">·</span>
+                      <span aria-hidden="true" className="text-[#F5C451]/60">·</span>
                       <span>{game.difficulty}</span>
                     </div>
 
                     <div className="flex items-center justify-between">
-                      <div className="text-xs font-bold text-[#7C5D4F]">
+                      <div className="text-xs font-bold text-[#FDE68A]/90">
                         {game.supportsOffline && game.supportsOnline
                           ? 'أوفلاين + أونلاين'
                           : game.supportsOffline
@@ -562,10 +577,10 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
                               : 'مغلقة للصيانة'}
                       </div>
                       <span
-                        className={`inline-flex items-center gap-1.5 text-xs font-black px-4 py-2 rounded-xl shadow-xs transition-all ${
+                        className={`inline-flex items-center gap-1.5 text-xs font-black px-4 py-2 rounded-xl shadow-sm transition-all ${
                           locked
-                            ? 'bg-amber-100 text-amber-800 border border-amber-200'
-                            : 'bg-gradient-to-l from-orange-500 to-amber-500 text-white group-hover:from-red-500 group-hover:to-orange-500 shadow-orange-500/20'
+                            ? 'bg-[#4A0D10]/70 text-[#FDE68A] border border-[#F5C451]/40'
+                            : 'bg-gradient-to-l from-[#F5C451] to-[#FDE68A] text-[#5B0E11] group-hover:from-[#FDE68A] group-hover:to-[#FFFFFF] shadow-black/20'
                         }`}
                       >
                         <Play className="w-3.5 h-3.5 fill-current" />
@@ -586,7 +601,20 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#23140E]/45 backdrop-blur-md p-4">
           <div className="w-full max-w-md rounded-3xl bg-white border-2 border-amber-300 p-6 shadow-2xl space-y-5">
             <div className="text-center space-y-2">
-              <div className="text-5xl">{modePickerGame.icon}</div>
+              {(() => {
+                const iconImg = getGameIconImage(modePickerGame);
+                return iconImg ? (
+                  <div className="w-20 h-20 mx-auto rounded-2xl overflow-hidden bg-[#240407] shadow-md border-2 border-amber-200">
+                    <img
+                      src={iconImg}
+                      alt={modePickerGame.title}
+                      className="w-full h-full object-cover"
+                    />
+                  </div>
+                ) : (
+                  <div className="text-5xl">{modePickerGame.icon}</div>
+                );
+              })()}
               <h3 className="text-2xl font-black text-[#23140E]">{modePickerGame.title}</h3>
               <p className="text-sm text-[#5A3E32] font-readex">كيف تحبون تلعبون هذه اللعبة الآن؟</p>
             </div>

@@ -20,6 +20,7 @@ import {
 import { GameConfig } from '../types/jamr';
 import { apiFetchJson } from '../utils/apiClient';
 import { SoundFX } from '../utils/soundFx';
+import { getGameIconImage } from '../data/gameIcons';
 
 interface AdminStats {
   gamesCount?: number;
@@ -206,7 +207,7 @@ export const AdminPerksModal: React.FC<AdminPerksModalProps> = ({
           <div className="flex items-center gap-2.5">
             <ShieldCheck className="w-6 h-6 text-amber-400" />
             <div>
-              <h2 className="text-lg font-black text-white">لوحة مزايا الأدمن (admin2)</h2>
+              <h2 className="text-lg font-black text-white">لوحة مزايا الأدمن (admin1029)</h2>
               <p className="text-[11px] font-bold text-amber-200/80">
                 تحكم فوري بالمزايا والألعاب والأكواد والبلاغات
               </p>
@@ -382,7 +383,18 @@ export const AdminPerksModal: React.FC<AdminPerksModalProps> = ({
                   className="rounded-2xl bg-[#FFF8EE] border border-amber-200 px-4 py-3 flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
-                    <span className="text-2xl shrink-0">{g.icon}</span>
+                    {(() => {
+                      const iconImg = getGameIconImage(g);
+                      return iconImg ? (
+                        <img
+                          src={iconImg}
+                          alt={g.title}
+                          className="w-10 h-10 rounded-xl object-cover bg-[#240407] shrink-0"
+                        />
+                      ) : (
+                        <span className="text-2xl shrink-0">{g.icon}</span>
+                      );
+                    })()}
                     <div className="min-w-0">
                       <div className="text-sm font-black text-[#23140E] truncate">{g.title}</div>
                       <div className="text-[11px] font-bold text-[#6B4E40]">
@@ -452,7 +464,7 @@ export const AdminPerksModal: React.FC<AdminPerksModalProps> = ({
                   <span className="px-2 py-0.5 rounded bg-white border border-amber-200">edu (تعليمي)</span>
                   <span className="px-2 py-0.5 rounded bg-white border border-amber-200">live (جمر لايف)</span>
                   <span className="px-2 py-0.5 rounded bg-white border border-amber-200">Galaxy (فضائي)</span>
-                  <span className="px-2 py-0.5 rounded bg-white border border-amber-200">admin2 (أدمن)</span>
+                  <span className="px-2 py-0.5 rounded bg-white border border-amber-200">admin1029 (أدمن)</span>
                 </div>
               </div>
 

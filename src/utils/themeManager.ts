@@ -8,11 +8,11 @@ export interface JamrThemeConfig {
 }
 
 export const DEFAULT_THEME: JamrThemeConfig = {
-  bg: '#FFFBF5',
+  bg: '#FDF6EC',
   surface: '#FFFFFF',
-  primary: '#F97316',
-  accent: '#F59E0B',
-  text: '#23140E',
+  primary: '#B92222',
+  accent: '#EF4136',
+  text: '#2A0E0E',
   packId: 'jamr_classic',
 };
 
@@ -194,6 +194,27 @@ const EDU_MODE_STORAGE_KEY = 'jamr_edu_mode_v1';
 const GALAXY_MODE_STORAGE_KEY = 'jamr_galaxy_mode_v1';
 const HACKER_MODE_STORAGE_KEY = 'jamr_hacker_mode_v1';
 const LIVE_MODE_STORAGE_KEY = 'jamr_live_unlocked_v1';
+const MOUSE_MODE_STORAGE_KEY = 'jamr_mouse_mode_v1';
+
+export function loadMouseMode(): boolean {
+  try {
+    return window.localStorage.getItem(MOUSE_MODE_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export function saveMouseMode(enabled: boolean): void {
+  try {
+    if (enabled) {
+      window.localStorage.setItem(MOUSE_MODE_STORAGE_KEY, 'true');
+    } else {
+      window.localStorage.removeItem(MOUSE_MODE_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function loadLiveModeUnlocked(): boolean {
   try {

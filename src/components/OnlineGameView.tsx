@@ -18,6 +18,7 @@ import {
 import { AppNotification, BarrahCategory, GameConfig, JamrPlusStatus, RoomState } from '../types/jamr';
 import { getOrCreateSessionPlayerId, JamrSocketClient, SocketStatus } from '../network/socketClient';
 import { SoundFX } from '../utils/soundFx';
+import { getGameIconImage } from '../data/gameIcons';
 import { BrokenTvEngine } from './games/BrokenTvEngine';
 import { IsmHayawanEngine } from './games/IsmHayawanEngine';
 import { BarrahSalfaEngine } from './games/BarrahSalfaEngine';
@@ -567,9 +568,26 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
       <div className="max-w-6xl mx-auto px-4 py-8 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-white border-2 border-amber-200 shadow-sm p-5">
           <div className="flex items-center gap-4">
-            <div className="w-14 h-14 rounded-2xl bg-[#FFF7ED] border border-amber-200 flex items-center justify-center text-4xl">
-              {currentGame?.icon || ''}
-            </div>
+            {(() => {
+              const iconImg = getGameIconImage(currentGame);
+              return (
+                <div
+                  className={`w-14 h-14 rounded-2xl border flex items-center justify-center text-4xl shrink-0 overflow-hidden ${
+                    iconImg ? 'bg-[#240407] border-amber-300/70' : 'bg-[#FFF7ED] border-amber-200'
+                  }`}
+                >
+                  {iconImg ? (
+                    <img
+                      src={iconImg}
+                      alt={currentGame?.title || ''}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    currentGame?.icon || ''
+                  )}
+                </div>
+              );
+            })()}
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-2xl font-black text-[#23140E]">{currentGame?.title || 'غرفة أونلاين'}</h1>
@@ -1037,7 +1055,18 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
                         : 'bg-[#FFFDF9] border-amber-100 text-[#5A3E32] hover:border-amber-300'
                     }`}
                   >
-                    <span className="text-2xl">{g.icon}</span>
+                    {(() => {
+                      const iconImg = getGameIconImage(g);
+                      return iconImg ? (
+                        <img
+                          src={iconImg}
+                          alt={g.title}
+                          className="w-10 h-10 rounded-xl object-cover bg-[#240407] shrink-0"
+                        />
+                      ) : (
+                        <span className="text-2xl">{g.icon}</span>
+                      );
+                    })()}
                     <div>
                       <div className="font-black text-sm">{g.title}</div>
                       <div className="text-[11px] opacity-80">حتى {g.maxPlayers} لاعب</div>

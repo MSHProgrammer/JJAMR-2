@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { X, Users, Clock, ShieldCheck, Sparkles } from 'lucide-react';
 import { GameConfig } from '../types/jamr';
 import { SoundFX } from '../utils/soundFx';
+import { getGameIconImage } from '../data/gameIcons';
 
 interface HowToPlayModalProps {
   games: GameConfig[];
@@ -52,7 +53,18 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({
                   : 'bg-[#FFF7ED] text-[#5A3E32] hover:bg-amber-100 border border-amber-200'
               }`}
             >
-              <span>{g.icon}</span>
+              {(() => {
+                const iconImg = getGameIconImage(g);
+                return iconImg ? (
+                  <img
+                    src={iconImg}
+                    alt=""
+                    className="w-5 h-5 rounded-md object-cover bg-[#240407] shrink-0"
+                  />
+                ) : (
+                  <span>{g.icon}</span>
+                );
+              })()}
               <span>{g.title}</span>
             </button>
           ))}
@@ -63,18 +75,27 @@ export const HowToPlayModal: React.FC<HowToPlayModalProps> = ({
           <div className="p-6 overflow-y-auto space-y-5">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="flex items-center gap-3">
-                <div className="w-14 h-14 rounded-2xl bg-[#FFF7ED] border border-amber-200 flex items-center justify-center text-3xl shrink-0">
-                  {activeGame.imageUrl ? (
-                    <img
-                      src={activeGame.imageUrl}
-                      alt={activeGame.title}
-                      referrerPolicy="no-referrer"
-                      className="w-full h-full object-cover rounded-2xl"
-                    />
-                  ) : (
-                    activeGame.icon
-                  )}
-                </div>
+                {(() => {
+                  const iconImg = getGameIconImage(activeGame);
+                  return (
+                    <div
+                      className={`w-14 h-14 rounded-2xl border flex items-center justify-center text-3xl shrink-0 overflow-hidden ${
+                        iconImg ? 'bg-[#240407] border-amber-300/70' : 'bg-[#FFF7ED] border-amber-200'
+                      }`}
+                    >
+                      {iconImg ? (
+                        <img
+                          src={iconImg}
+                          alt={activeGame.title}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        activeGame.icon
+                      )}
+                    </div>
+                  );
+                })()}
                 <div>
                   <h3 className="text-2xl font-black text-[#23140E]">{activeGame.title}</h3>
                   <p className="text-sm text-orange-600 font-readex font-bold">{activeGame.subtitle}</p>
