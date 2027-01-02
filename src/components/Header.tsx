@@ -21,6 +21,8 @@ import {
   ShieldCheck,
   Terminal,
   MousePointer2,
+  Trophy,
+  Award,
 } from 'lucide-react';
 import { SoundFX } from '../utils/soundFx';
 import { JamrFlameLogo, FestiveGarlandStrip } from './FestiveDecor';
@@ -73,6 +75,8 @@ interface HeaderProps {
   onOpenAdminPanel?: () => void;
   liveUnlocked?: boolean;
   onOpenJamrLive?: () => void;
+  onOpenLegends?: () => void;
+  onOpenMyLegendProfile?: () => void;
 }
 
 const ThreeStackedArrowsIcon: React.FC<{ className?: string }> = ({ className = 'w-4 h-4' }) => (
@@ -129,6 +133,8 @@ export const Header: React.FC<HeaderProps> = ({
   onOpenAdminPanel,
   liveUnlocked = false,
   onOpenJamrLive,
+  onOpenLegends,
+  onOpenMyLegendProfile,
 }) => {
   const [editingName, setEditingName] = useState(false);
   const [showAvatarMenu, setShowAvatarMenu] = useState(false);
@@ -216,52 +222,12 @@ export const Header: React.FC<HeaderProps> = ({
             </button>
           )}
 
-          {isInMatch ? (
+          {isInMatch && (
             <div className="flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-50 border border-emerald-300 text-emerald-800 text-xs sm:text-sm font-black whitespace-nowrap shadow-sm">
               <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
               <span className="hidden xs:inline">مباراة جارية</span>
               <span className="xs:hidden">مباراة</span>
             </div>
-          ) : editingName ? (
-            <div className="flex items-center gap-1.5 bg-white border-2 border-orange-400 rounded-full px-3 py-1 shadow-sm">
-              <input
-                type="text"
-                maxLength={15}
-                autoFocus
-                value={draftName}
-                onChange={(e) => setDraftName(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && saveName()}
-                className="w-24 sm:w-36 bg-transparent text-[#23140E] text-xs sm:text-sm font-bold focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={saveName}
-                className="p-1.5 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white cursor-pointer"
-                title="حفظ"
-              >
-                <Check className="w-3.5 h-3.5" />
-              </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                setDraftName(playerName);
-                setEditingName(true);
-                SoundFX.playClick();
-              }}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white hover:bg-amber-50 border border-amber-200 text-xs sm:text-sm font-bold text-[#23140E] whitespace-nowrap cursor-pointer shadow-xs transition-colors"
-              title="تعديل الاسم"
-            >
-              <PlayerNameWithPlus
-                name={playerName || 'لاعب جَمْر'}
-                isPlus={hasPlus}
-                plusGlow={hasPlus ? plusStatus.glow : undefined}
-                compact
-                nameClassName="max-w-[95px] sm:max-w-[150px]"
-              />
-              <Pencil className="w-3.5 h-3.5 text-orange-500 shrink-0" />
-            </button>
           )}
 
           {/* Quick Character Popover (Studio Upload ONLY for Plus subscribers) */}
@@ -583,6 +549,41 @@ export const Header: React.FC<HeaderProps> = ({
                   </span>
                 </button>
 
+                {onOpenLegends && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      SoundFX.playClick();
+                      setShowMoreMenu(false);
+                      onOpenLegends();
+                    }}
+                    className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-gradient-to-l from-[#3B0A0D] to-[#5C1014] hover:from-[#4C0D11] hover:to-[#6E1318] border border-[#F5C451]/40 text-[#FDE68A] text-xs font-black cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Trophy className="w-4 h-4 text-[#F5C451]" />
+                      <span>أساطير جمر</span>
+                    </span>
+                    <span className="text-[10px] text-[#FFF4E6]/80">المتصدرون</span>
+                  </button>
+                )}
+
+                {onOpenMyLegendProfile && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      SoundFX.playClick();
+                      setShowMoreMenu(false);
+                      onOpenMyLegendProfile();
+                    }}
+                    className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl hover:bg-[#FFF8EE] text-[#23140E] text-xs font-black cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Award className="w-4 h-4 text-amber-600" />
+                      <span>ملفي وشاراتي وألقابي</span>
+                    </span>
+                  </button>
+                )}
+
                 <button
                   type="button"
                   onClick={() => {
@@ -596,11 +597,6 @@ export const Header: React.FC<HeaderProps> = ({
                     <Users className="w-4 h-4 text-teal-600" />
                     <span>الأصدقاء</span>
                   </span>
-                  {username && (
-                    <span className="text-[10px] font-mono text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full">
-                      @{username}
-                    </span>
-                  )}
                 </button>
 
                 <button

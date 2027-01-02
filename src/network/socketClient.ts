@@ -1,6 +1,7 @@
 import { AppNotification, BarrahCategory, JamrPlusStatus, PlusGlowConfig, RoomState } from '../types/jamr';
 import { LocalRoomCoordinator } from './LocalRoomCoordinator';
 import { isPlusActive, loadPlusStatus } from '../utils/plusManager';
+import { getStoredLegendKey, UnlockedBadgeNotification } from '../utils/legendsClient';
 
 export type SocketStatus = 'disconnected' | 'connecting' | 'connected' | 'p2p';
 
@@ -12,6 +13,17 @@ export interface SocketCallbacks {
   onVoiceSignal?: (payload: Record<string, unknown>) => void;
   onNotification?: (notif: AppNotification, targetUsername?: string) => void;
   onCatalogUpdated?: () => void;
+  onRoomFriendEvent?: (payload: {
+    type: 'room_friend_request' | 'room_friend_response';
+    roomCode: string;
+    fromPlayerId: string;
+    fromDisplayName: string;
+    fromAvatar: string;
+    fromAvatarBg?: string;
+    accepted?: boolean;
+  }) => void;
+  onAdminEffect?: (effect: Record<string, unknown>) => void;
+  onBadgesUnlocked?: (badges: UnlockedBadgeNotification[]) => void;
 }
 
 const STATIC_HOST_SUFFIXES = ['pages.dev', 'netlify.app', 'github.io'];
@@ -166,12 +178,18 @@ export class JamrSocketClient {
             this.sendWsRaw({ type: 'bind_user', username: this.lastKnownUsername });
           }
 
+          const lk = getStoredLegendKey();
+          if (lk) {
+            this.sendWsRaw({ type: 'bind_legend', legendKey: lk });
+          }
+
           // Bind WebSocket socket meta to current room if user already created/joined via REST
           if (this.currentRoomCode) {
             this.sendWsRaw({
               type: 'join_room',
               roomCode: this.currentRoomCode,
               existingPlayerId: this.playerId,
+              legendKey: lk || undefined,
               playerName: this.lastKnownName || 'لاعب',
               avatar: this.lastKnownAvatar || 'char_01',
               avatarBg: this.lastKnownAvatarBg || 'lavender',
@@ -273,7 +291,8 @@ export class JamrSocketClient {
 
   private sendWsRaw(payload: Record<string, unknown>): boolean {
     if (this.ws && this.ws.readyState === WebSocket.OPEN) {
-      this.ws.send(JSON.stringify({ ...payload, playerId: this.playerId }));
+      const lk = getStoredLegendKey();
+      this.ws.send(JSON.stringify({ ...payload, playerId: this.playerId, legendKey: lk || undefined }));
       return true;
     }
     return false;
@@ -343,6 +362,25 @@ export class JamrSocketClient {
       );
     } else if (type === 'catalog_updated') {
       this.callbacks.onCatalogUpdated?.();
+    } else if (type === 'room_friend_request' || type === 'room_friend_response') {
+      this.callbacks.onRoomFriendEvent?.(data as {
+        type: 'room_friend_request' | 'room_friend_response';
+        roomCode: string;
+        fromPlayerId: string;
+        fromDisplayName: string;
+        fromAvatar: string;
+        fromAvatarBg?: string;
+        accepted?: boolean;
+      });
+    } else if (type === 'admin_effect') {
+      this.callbacks.onAdminEffect?.(data);
+    } else if (type === 'badge_unlocked' && Array.isArray(data.badges)) {
+      this.callbacks.onBadgesUnlocked?.(data.badges as UnlockedBadgeNotification[]);
+      try {
+        window.dispatchEvent(new CustomEvent('jamr:badges_unlocked', { detail: data.badges }));
+      } catch {
+        // ignore
+      }
     }
   }
 
@@ -456,6 +494,7 @@ export class JamrSocketClient {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           playerId: this.playerId,
+          legendKey: getStoredLegendKey() || undefined,
           ...enrichedParams,
         }),
       });
@@ -532,6 +571,7 @@ export class JamrSocketClient {
         body: JSON.stringify({
           roomCode: cleanCode,
           existingPlayerId: this.playerId,
+          legendKey: getStoredLegendKey() || undefined,
           playerName: params.playerName,
           avatar: params.avatar,
           avatarBg: params.avatarBg,

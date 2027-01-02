@@ -15,6 +15,8 @@ import {
   Crown,
   Tv,
   Camera,
+  Trophy,
+  Award,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import { GameConfig, JamrPlusStatus } from '../types/jamr';
@@ -51,6 +53,8 @@ interface HomeScreenProps {
   onShowMaintenance: (game: GameConfig) => void;
   eduMode?: boolean;
   galaxyMode?: boolean;
+  onOpenLegends?: () => void;
+  onOpenMyLegendProfile?: () => void;
 }
 
 export const HomeScreen: React.FC<HomeScreenProps> = ({
@@ -71,6 +75,8 @@ export const HomeScreen: React.FC<HomeScreenProps> = ({
   onShowMaintenance,
   eduMode = false,
   galaxyMode = false,
+  onOpenLegends,
+  onOpenMyLegendProfile,
 }) => {
   const [filter, setFilter] = useState<'all' | 'offline' | 'online'>('all');
   const [editingHeroName, setEditingHeroName] = useState(false);

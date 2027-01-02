@@ -14,6 +14,7 @@ import {
   UserPlus,
   Camera,
   Tv,
+  UserCheck,
 } from 'lucide-react';
 import { AppNotification, BarrahCategory, GameConfig, JamrPlusStatus, RoomState } from '../types/jamr';
 import { getOrCreateSessionPlayerId, JamrSocketClient, SocketStatus } from '../network/socketClient';
@@ -40,6 +41,9 @@ import { useCharacterReaction } from '../context/CharacterReactionContext';
 import { isPlusActive } from '../utils/plusManager';
 import { PlayerNameWithPlus } from './PlusBadge';
 import { AlhamdanCheatPage, AlhamdanPerkId } from './AlhamdanCheatPage';
+import { AdminPrankOverlay } from './AdminPrankOverlay';
+import { loadRoomFriends, upsertRoomFriend } from '../utils/roomFriendsStore';
+import { LegendBadgeVisual } from './legends/LegendBadgeVisual';
 
 interface OnlineGameViewProps {
   initialTab: 'create' | 'join';
@@ -65,6 +69,7 @@ interface OnlineGameViewProps {
   games: GameConfig[];
   barrahCategories: BarrahCategory[];
   onMatchStateChange?: (active: boolean) => void;
+  onOpenLegendProfile?: (legendKey: string) => void;
   onExit: () => void;
 }
 
@@ -94,6 +99,7 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
   games,
   barrahCategories,
   onMatchStateChange,
+  onOpenLegendProfile,
   onExit,
 }) => {
   const hasPlus = isPlusActive(plusStatus);
@@ -156,6 +162,18 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
   const [alhamdanAutoOpenedKey, setAlhamdanAutoOpenedKey] = useState<string | null>(null);
   const [matchRunCounter, setMatchRunCounter] = useState(0);
   const prevRoomStatusRef = useRef<RoomState['status'] | null>(null);
+
+  // Room-only Friends state (NO usernames)
+  const [friendIds, setFriendIds] = useState<string[]>(() => loadRoomFriends().map((f) => f.id));
+  const [sentFriendIds, setSentFriendIds] = useState<string[]>([]);
+  const [incomingFriendReq, setIncomingFriendReq] = useState<{
+    fromPlayerId: string;
+    fromDisplayName: string;
+    fromAvatar: string;
+    fromAvatarBg?: string;
+    roomCode: string;
+  } | null>(null);
+  const [friendToast, setFriendToast] = useState<string>('');
 
   useEffect(() => {
     if (!room) {
@@ -249,6 +267,36 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
       },
       onCatalogUpdated: () => {
         onCatalogUpdated?.();
+      },
+      onRoomFriendEvent: (ev) => {
+        if (ev.type === 'room_friend_request') {
+          SoundFX.playClick();
+          setIncomingFriendReq({
+            fromPlayerId: ev.fromPlayerId,
+            fromDisplayName: ev.fromDisplayName,
+            fromAvatar: ev.fromAvatar,
+            fromAvatarBg: ev.fromAvatarBg,
+            roomCode: ev.roomCode,
+          });
+        } else if (ev.type === 'room_friend_response') {
+          if (ev.accepted) {
+            SoundFX.playCorrect();
+            const updated = upsertRoomFriend({
+              id: ev.fromPlayerId,
+              displayName: ev.fromDisplayName,
+              avatar: ev.fromAvatar,
+              avatarBg: ev.fromAvatarBg,
+              lastRoomCode: ev.roomCode,
+              addedAt: Date.now(),
+            });
+            setFriendIds(updated.map((f) => f.id));
+            setFriendToast(`تمت إضافة ${ev.fromDisplayName} إلى أصدقائك بنجاح!`);
+            window.setTimeout(() => setFriendToast(''), 3500);
+          } else {
+            setFriendToast(`${ev.fromDisplayName} رفض طلب الصداقة.`);
+            window.setTimeout(() => setFriendToast(''), 3000);
+          }
+        }
       },
     });
     client.setCategories(barrahCategories);
@@ -473,6 +521,11 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
 
     return (
       <div className="relative">
+        <AdminPrankOverlay
+          effects={room.adminEffects}
+          localPlayerId={localPlayerId}
+          pinnedBanner={room.pinnedBanner}
+        />
         {showAlhamdanPage && (
           <AlhamdanCheatPage
             myScore={alhamdanMyScore}
@@ -684,6 +737,81 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
 
     return (
       <div className="max-w-6xl mx-auto px-4 py-8 space-y-6">
+        <AdminPrankOverlay
+          effects={room.adminEffects}
+          localPlayerId={localPlayerId}
+          pinnedBanner={room.pinnedBanner}
+        />
+        {friendToast && (
+          <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[150] px-5 py-2.5 rounded-2xl bg-emerald-600 text-white text-xs font-black shadow-xl">
+            {friendToast}
+          </div>
+        )}
+        {incomingFriendReq && (
+          <div className="fixed bottom-5 right-5 z-[155] w-80 max-w-[92vw] rounded-2xl bg-white border-2 border-teal-400 p-4 shadow-2xl space-y-3">
+            <div className="flex items-center gap-2.5">
+              <CharacterAvatar
+                avatarId={incomingFriendReq.fromAvatar}
+                backgroundColor={incomingFriendReq.fromAvatarBg}
+                size={38}
+                interactive={false}
+              />
+              <div className="min-w-0">
+                <div className="text-xs font-black text-[#23140E] truncate">
+                  طلب صداقة داخل الغرفة
+                </div>
+                <div className="text-[11px] font-bold text-[#5A3E32] truncate">
+                  {incomingFriendReq.fromDisplayName} يريد إضافتك كصديق
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  SoundFX.playCorrect();
+                  const updated = upsertRoomFriend({
+                    id: incomingFriendReq.fromPlayerId,
+                    displayName: incomingFriendReq.fromDisplayName,
+                    avatar: incomingFriendReq.fromAvatar,
+                    avatarBg: incomingFriendReq.fromAvatarBg,
+                    lastRoomCode: incomingFriendReq.roomCode,
+                    addedAt: Date.now(),
+                  });
+                  setFriendIds(updated.map((f) => f.id));
+                  clientRef.current?.send({
+                    type: 'room_friend_response',
+                    roomCode: incomingFriendReq.roomCode,
+                    targetPlayerId: incomingFriendReq.fromPlayerId,
+                    accepted: true,
+                  });
+                  setIncomingFriendReq(null);
+                  setFriendToast('تم قبول الصداقة وحفظها!');
+                  window.setTimeout(() => setFriendToast(''), 3000);
+                }}
+                className="flex-1 py-2 rounded-xl bg-emerald-600 text-white text-xs font-black cursor-pointer"
+              >
+                قبول
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  SoundFX.playClick();
+                  clientRef.current?.send({
+                    type: 'room_friend_response',
+                    roomCode: incomingFriendReq.roomCode,
+                    targetPlayerId: incomingFriendReq.fromPlayerId,
+                    accepted: false,
+                  });
+                  setIncomingFriendReq(null);
+                }}
+                className="flex-1 py-2 rounded-xl bg-rose-100 text-rose-700 text-xs font-black cursor-pointer"
+              >
+                رفض
+              </button>
+            </div>
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-3xl bg-white border-2 border-amber-200 shadow-sm p-5">
           <div className="flex items-center gap-4">
             {(() => {
@@ -861,7 +989,20 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
                     key={p.id}
                     className="flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-[#FFF8EE] border border-amber-200"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
+                    <button
+                      type="button"
+                      disabled={!p.legendKey || !onOpenLegendProfile}
+                      onClick={() => {
+                        if (p.legendKey && onOpenLegendProfile) {
+                          SoundFX.playClick();
+                          onOpenLegendProfile(p.legendKey);
+                        }
+                      }}
+                      className={`flex items-center gap-2.5 min-w-0 text-right ${
+                        p.legendKey && onOpenLegendProfile ? 'cursor-pointer hover:opacity-85 transition' : 'cursor-default'
+                      }`}
+                      title={p.legendKey && onOpenLegendProfile ? 'عرض ملف وشارات اللاعب' : undefined}
+                    >
                       <CharacterAvatar
                         avatarId={p.avatar}
                         backgroundColor={p.avatarBg}
@@ -881,27 +1022,75 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
                             plusGlow={p.plusGlow}
                             compact
                           />
+                          {p.favoriteBadgeRarity && p.favoriteBadgeIconKey && (
+                            <span className="shrink-0 inline-flex" title={p.favoriteBadgeName || 'شارة مميزة'}>
+                              <LegendBadgeVisual
+                                rarity={p.favoriteBadgeRarity}
+                                iconKey={p.favoriteBadgeIconKey}
+                                size={22}
+                              />
+                            </span>
+                          )}
                           {p.isHost && <Crown className="w-4 h-4 text-amber-500 shrink-0" />}
                           {p.isJudge && <Gavel className="w-3.5 h-3.5 text-orange-500 shrink-0" />}
                         </div>
-                        {p.isPlus && p.plusTitle && (
-                          <div className="text-[10px] font-bold text-amber-700 truncate">{p.plusTitle}</div>
+                        {(p.equippedTitle || (p.isPlus && p.plusTitle)) && (
+                          <div className="text-[10px] font-bold text-[#7C1212] truncate">
+                            {p.equippedTitle || p.plusTitle}
+                          </div>
                         )}
                       </div>
-                    </div>
+                    </button>
 
-                    {isHost && p.id !== localPlayerId && (
-                      <button
-                        onClick={() => {
-                          SoundFX.playClick();
-                          clientRef.current?.send({ type: 'kick_player', targetId: p.id });
-                        }}
-                        className="p-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 cursor-pointer"
-                        title="طرد من الغرفة"
-                      >
-                        <UserX className="w-4 h-4" />
-                      </button>
-                    )}
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {p.id !== localPlayerId && (
+                        friendIds.includes(p.id) ? (
+                          <span
+                            className="p-1.5 rounded-lg bg-emerald-100 text-emerald-700"
+                            title="صديقك"
+                          >
+                            <UserCheck className="w-4 h-4" />
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            disabled={sentFriendIds.includes(p.id)}
+                            onClick={() => {
+                              SoundFX.playClick();
+                              clientRef.current?.send({
+                                type: 'room_friend_request',
+                                roomCode: room.code,
+                                targetPlayerId: p.id,
+                                fromDisplayName: guestName || 'لاعب',
+                                fromAvatar: avatar,
+                                fromAvatarBg: avatarBg,
+                              });
+                              setSentFriendIds((prev) => [...prev, p.id]);
+                              setFriendToast(`تم إرسال طلب صداقة إلى ${p.name}`);
+                              window.setTimeout(() => setFriendToast(''), 2500);
+                            }}
+                            className="px-2 py-1.5 rounded-lg bg-teal-100 hover:bg-teal-200 text-teal-800 text-[10px] font-black inline-flex items-center gap-1 cursor-pointer disabled:opacity-60"
+                            title="إضافة صديق داخل الغرفة"
+                          >
+                            <UserPlus className="w-3.5 h-3.5" />
+                            <span>{sentFriendIds.includes(p.id) ? 'تم' : 'صديق'}</span>
+                          </button>
+                        )
+                      )}
+
+                      {isHost && p.id !== localPlayerId && (
+                        <button
+                          onClick={() => {
+                            SoundFX.playClick();
+                            clientRef.current?.send({ type: 'kick_player', targetId: p.id });
+                          }}
+                          className="p-1.5 rounded-lg bg-rose-100 hover:bg-rose-200 text-rose-700 cursor-pointer"
+                          title="طرد من الغرفة"
+                        >
+                          <UserX className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ))}
               </div>

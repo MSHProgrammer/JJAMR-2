@@ -3,6 +3,7 @@ import confetti from 'canvas-confetti';
 import { KeyRound, Sparkles, X, CheckCircle2, Trash2 } from 'lucide-react';
 import { SoundFX } from '../utils/soundFx';
 import { apiFetchJson } from '../utils/apiClient';
+import { getStoredLegendKey } from '../utils/legendsClient';
 import { loadLocalCheatCodes } from '../utils/localFallbackStore';
 import { CHEAT_EFFECTS_CATALOG } from '../data/cheatCodesCatalog';
 
@@ -20,7 +21,6 @@ const PLUS_SECRET_CODES = new Set(['pls1', 'pls']);
 const EDU_SECRET_CODE = 'edu';
 const LIVE_SECRET_CODE = 'live';
 const GALAXY_SECRET_CODE = 'galaxy';
-const ADMIN2_SECRET_CODE = 'admin1029';
 const WHJ_SECRET_CODE = 'whj';
 const HACKER_SECRET_CODE = '1010';
 const MOUSE_SECRET_CODE = 'mouse';
@@ -66,6 +66,7 @@ interface SecretCodesModalProps {
   alhamdanArmed?: boolean;
   onRemoveAlhamdanMode?: () => void;
   onUnlockAdmin?: (token: string | null) => void;
+  onTropheUnlocked?: (newlyUnlocked: unknown[], playerKey?: string) => void;
   onCheatActivated?: (cheats: ActiveCheatEntry[]) => void;
   onClose: () => void;
 }
@@ -82,6 +83,7 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
   alhamdanArmed = false,
   onRemoveAlhamdanMode,
   onUnlockAdmin,
+  onTropheUnlocked,
   onCheatActivated,
   onClose,
 }) => {
@@ -303,8 +305,10 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
 
     const result = await apiFetchJson<{
       ok?: boolean;
-      kind?: 'plus_unlock' | 'edu_mode' | 'live_mode' | 'galaxy_mode' | 'whj_mode' | 'hacker_mode' | 'mouse_mode' | 'alhamdan_mode' | 'admin_unlock' | 'cheat';
+      kind?: 'plus_unlock' | 'edu_mode' | 'live_mode' | 'galaxy_mode' | 'whj_mode' | 'hacker_mode' | 'mouse_mode' | 'alhamdan_mode' | 'trophe_mode' | 'admin_unlock' | 'cheat';
       token?: string;
+      playerKey?: string;
+      newlyUnlocked?: unknown[];
       message?: string;
       error?: string;
       cheat?: { code?: string };
@@ -313,7 +317,7 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
       '/api/cheats/redeem',
       {
         method: 'POST',
-        body: JSON.stringify({ code: trimmed }),
+        body: JSON.stringify({ code: trimmed, legendKey: getStoredLegendKey() || undefined }),
       },
       { unlockStorageOnGesture: true }
     );
@@ -373,6 +377,21 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
         return;
       }
 
+      if (json.kind === 'trophe_mode') {
+        SoundFX.playWin();
+        confetti({
+          particleCount: 140,
+          spread: 100,
+          origin: { y: 0.5 },
+          colors: ['#F5C451', '#FDE68A', '#B92222', '#FFFFFF'],
+        });
+        setError('');
+        setCode('');
+        setSuccessMsg(String(json.message || 'تم فتح جميع الإنجازات والشارات وكشف طريقة الحصول عليها!'));
+        onTropheUnlocked?.(Array.isArray(json.newlyUnlocked) ? json.newlyUnlocked : [], json.playerKey);
+        return;
+      }
+
       if (json.kind === 'cheat' && json.effect) {
         activateCheatLocally(
           String(json.cheat?.code || trimmed),
@@ -385,13 +404,7 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
       }
     }
 
-    // Local fallback for admin2 when offline/static
-    if (lower === ADMIN2_SECRET_CODE) {
-      triggerAdminUnlock(null);
-      return;
-    }
-
-    // Local cheat fallback
+    // Local cheat fallback (admin code is strictly verified server-side only)
     const localCheats = loadLocalCheatCodes();
     const localMatch = localCheats.find(
       (c) => c.enabled && c.code.trim().toUpperCase() === trimmed.toUpperCase()

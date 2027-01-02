@@ -44,25 +44,12 @@ interface BrokenTvEngineProps {
 }
 
 const RetroTvLogo: React.FC<{ size?: number }> = ({ size = 76 }) => (
-  <svg width={size} height={size} viewBox="0 0 120 120" fill="none" aria-hidden="true">
-    {/* Dual Antennas */}
-    <path d="M46 32 L28 10" stroke="#24141D" strokeWidth="5" strokeLinecap="round" />
-    <path d="M74 32 L92 10" stroke="#24141D" strokeWidth="5" strokeLinecap="round" />
-    <circle cx="28" cy="10" r="5" fill="#E62E1B" stroke="#24141D" strokeWidth="3" />
-    <circle cx="92" cy="10" r="5" fill="#FFB703" stroke="#24141D" strokeWidth="3" />
-    {/* TV Box harmonized with JAMR Logo Ember Orange */}
-    <rect x="14" y="30" width="92" height="72" rx="18" fill="#FF6B00" stroke="#24141D" strokeWidth="5" />
-    {/* Screen */}
-    <rect x="24" y="42" width="54" height="48" rx="10" fill="#0D9488" stroke="#24141D" strokeWidth="4" />
-    {/* Screen Scanlines & Glare */}
-    <path d="M30 52 L44 52 M30 60 L58 60 M30 68 L48 68" stroke="#CCFBF1" strokeWidth="3" strokeLinecap="round" opacity="0.7" />
-    <path d="M36 78 C42 84, 58 84, 66 76" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" />
-    {/* Channel Dials */}
-    <circle cx="92" cy="54" r="7" fill="#FFFBF5" stroke="#24141D" strokeWidth="3" />
-    <circle cx="92" cy="74" r="7" fill="#FFB703" stroke="#24141D" strokeWidth="3" />
-    {/* TV Legs */}
-    <path d="M34 102 L26 114 M86 102 L94 114" stroke="#24141D" strokeWidth="5" strokeLinecap="round" />
-  </svg>
+  <img
+    src="/assets/game_icons/broken_tv.png"
+    alt="تلفزيون خربان"
+    style={{ width: size, height: size }}
+    className="rounded-2xl object-cover shadow-md shrink-0"
+  />
 );
 
 function formatRoomCode(code: string): string {

@@ -1,4 +1,5 @@
 import type { DetectiveOnlineState } from './detective.ts';
+import type { BadgeIconKey, BadgeRarity, LegendsStoreData } from '../shared/legendsRules.ts';
 
 export type GameId =
   | 'broken_tv'
@@ -118,6 +119,10 @@ export interface BugReport {
   contact?: string;
   status: 'new' | 'investigating' | 'resolved';
   createdAt: string;
+  reporterLegendKey?: string;
+  reporterPlayerId?: string;
+  reporterUsername?: string;
+  resolvedNotified?: boolean;
 }
 
 export interface PlusGlowConfig {
@@ -186,6 +191,12 @@ export interface Player {
   plusTitle?: string;
   plusFrame?: string;
   plusAnimation?: string;
+  legendKey?: string;
+  equippedTitle?: string | null;
+  favoriteBadgeId?: string | null;
+  favoriteBadgeName?: string | null;
+  favoriteBadgeRarity?: BadgeRarity | null;
+  favoriteBadgeIconKey?: BadgeIconKey | null;
 }
 
 export interface ChatMessage {
@@ -374,6 +385,14 @@ export interface UserRecord {
   currentGameId?: string | null;
 }
 
+export interface AdminRoomEffect {
+  id: string;
+  effect: string;
+  targetPlayerId?: string | null;
+  text?: string;
+  expiresAt: number;
+}
+
 export interface RoomState {
   code: string;
   hostId: string;
@@ -386,6 +405,14 @@ export interface RoomState {
   isJudgeRoom?: boolean;
   totalRounds?: number;
   selectedCaseId?: string;
+  isLocked?: boolean;
+  chatMuted?: boolean;
+  slowModeSec?: number;
+  frozen?: boolean;
+  pinnedBanner?: string | null;
+  mutedPlayerIds?: string[];
+  frozenPlayerIds?: string[];
+  adminEffects?: AdminRoomEffect[];
   brokenTv?: BrokenTvState;
   ismHayawan?: IsmHayawanState;
   barrah?: BarrahOnlineState;
@@ -437,4 +464,6 @@ export interface DataStoreSnapshot {
     bridgeKey?: string;
     totalBridgeRequests?: number;
   };
+  legends?: LegendsStoreData;
+  legendNotifications?: Record<string, AppNotification[]>;
 }

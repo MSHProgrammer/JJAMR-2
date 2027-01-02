@@ -86,6 +86,69 @@ function mapRouteToWsRpc(
     }
     if (pathname === '/api/tv/pair') return { action: 'tv_pair', payload: bodyObj };
     if (pathname === '/api/tv/cast') return { action: 'tv_cast', payload: bodyObj };
+    if (pathname === '/api/legends/leaderboard') {
+      return {
+        action: 'legends_leaderboard',
+        payload: {
+          category: parsed.searchParams.get('category') || 'overall',
+          limit: Number(parsed.searchParams.get('limit')) || 50,
+        },
+      };
+    }
+    if (pathname === '/api/legends/catalog') {
+      return { action: 'legends_catalog', payload: { legendKey: parsed.searchParams.get('legendKey') || '' } };
+    }
+    if (pathname === '/api/legends/me') {
+      return { action: 'legends_me', payload: { ...bodyObj, legendKey: parsed.searchParams.get('legendKey') || bodyObj.legendKey || '' } };
+    }
+    if (pathname.startsWith('/api/legends/profile/')) {
+      const targetKey = decodeURIComponent(pathname.slice('/api/legends/profile/'.length));
+      return { action: 'legends_profile', payload: { ...bodyObj, targetKey, legendKey: parsed.searchParams.get('legendKey') || '' } };
+    }
+    if (pathname === '/api/legends/register-identity') return { action: 'legends_register_identity', payload: bodyObj };
+    if (pathname === '/api/legends/equip') return { action: 'legends_equip', payload: bodyObj };
+    if (pathname === '/api/legends/ack-unlocks') return { action: 'legends_ack_unlocks', payload: bodyObj };
+    if (pathname === '/api/legends/notifications') {
+      return { action: 'legends_notifications', payload: { ...bodyObj, legendKey: parsed.searchParams.get('legendKey') || bodyObj.legendKey || '' } };
+    }
+    if (pathname === '/api/legends/notifications/read') {
+      return { action: 'legends_notifications_read', payload: bodyObj };
+    }
+
+    // Admin endpoints (strictly enforced server-side by dev host + valid admin token)
+    const method = (options.method || 'GET').toUpperCase();
+    if (pathname === '/api/admin/snapshot') return { action: 'admin_snapshot', payload: bodyObj };
+    if (pathname === '/api/admin/action') return { action: 'admin_action', payload: bodyObj };
+    if (pathname.startsWith('/api/admin/reports/')) {
+      const id = decodeURIComponent(pathname.slice('/api/admin/reports/'.length));
+      if (method === 'DELETE') return { action: 'admin_report_delete', payload: { ...bodyObj, _id: id } };
+      return { action: 'admin_report_update', payload: { ...bodyObj, _id: id } };
+    }
+    if (pathname.startsWith('/api/admin/games/') && method === 'PUT') {
+      const id = decodeURIComponent(pathname.slice('/api/admin/games/'.length));
+      return { action: 'admin_game_update', payload: { ...bodyObj, _id: id } };
+    }
+    if (pathname === '/api/admin/cheats' && method === 'POST') {
+      return { action: 'admin_cheat_create', payload: bodyObj };
+    }
+    if (pathname.startsWith('/api/admin/cheats/') && method === 'DELETE') {
+      const id = decodeURIComponent(pathname.slice('/api/admin/cheats/'.length));
+      return { action: 'admin_cheat_delete', payload: { ...bodyObj, _id: id } };
+    }
+    if (pathname === '/api/admin/legends/badges' && method === 'GET') {
+      return { action: 'admin_legends_badges_get', payload: bodyObj };
+    }
+    if (pathname === '/api/admin/legends/badges' && method === 'POST') {
+      return { action: 'admin_legends_badges_save', payload: bodyObj };
+    }
+    if (pathname.startsWith('/api/admin/legends/badges/')) {
+      const id = decodeURIComponent(pathname.slice('/api/admin/legends/badges/'.length));
+      if (method === 'DELETE') return { action: 'admin_legends_badges_delete', payload: { ...bodyObj, _id: id } };
+      return { action: 'admin_legends_badges_save', payload: { ...bodyObj, _id: id } };
+    }
+    if (pathname === '/api/admin/legends/grant' && method === 'POST') {
+      return { action: 'admin_legends_grant', payload: bodyObj };
+    }
     return null;
   } catch {
     return null;
@@ -120,7 +183,7 @@ function getOrConnectRpcWs(): Promise<WebSocket | null> {
       sharedRpcConnectPromise = null;
       resolve(ws);
     };
-    const timeout = window.setTimeout(() => done(null), 3200);
+    const timeout = window.setTimeout(() => done(null), 5000);
     try {
       const ws = new WebSocket(wsUrl);
       ws.onopen = () => {
@@ -180,7 +243,7 @@ async function tryWsRpc<T>(
     const timer = window.setTimeout(() => {
       pendingRpcMap.delete(rpcId);
       resolve(null);
-    }, 4000);
+    }, 6500);
     pendingRpcMap.set(rpcId, { resolve, timer });
     try {
       ws.send(
@@ -219,21 +282,29 @@ export async function apiFetchJson<T = Record<string, any>>(
     await tryUnlockIframeStorageAccess();
   }
 
-  const doFetch = () =>
-    fetch(url, {
-      credentials: 'include',
-      cache: 'no-store',
-      ...options,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(options.headers || {}),
-      },
-    });
+  const doFetch = async () => {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? window.setTimeout(() => controller.abort(), 9000) : null;
+    try {
+      return await fetch(url, {
+        credentials: 'include',
+        cache: 'no-store',
+        signal: controller?.signal,
+        ...options,
+        headers: {
+          'Content-Type': 'application/json',
+          ...(options.headers || {}),
+        },
+      });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  };
 
   try {
     let res = await doFetch();
     if ([502, 503, 504].includes(res.status)) {
-      await new Promise((r) => window.setTimeout(r, 1100));
+      await new Promise((r) => window.setTimeout(r, 900));
       res = await doFetch();
     }
 

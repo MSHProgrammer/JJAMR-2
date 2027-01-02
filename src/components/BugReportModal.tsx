@@ -1,19 +1,22 @@
 import React, { useState } from 'react';
 import { X, Send, CheckCircle2, AlertTriangle } from 'lucide-react';
-import { BugReport, GameConfig } from '../types/jamr';
+import { GameConfig } from '../types/jamr';
 import { SoundFX } from '../utils/soundFx';
 import { apiFetchJson } from '../utils/apiClient';
-import { loadLocalReports, saveLocalReports } from '../utils/localFallbackStore';
+import { getStoredLegendKey } from '../utils/legendsClient';
+import { getOrCreateSessionPlayerId } from '../network/socketClient';
 
 interface BugReportModalProps {
   games: GameConfig[];
   defaultReporterName: string;
+  reporterUsername?: string;
   onClose: () => void;
 }
 
 export const BugReportModal: React.FC<BugReportModalProps> = ({
   games,
   defaultReporterName,
+  reporterUsername,
   onClose,
 }) => {
   const [type, setType] = useState('خلل تقني');
@@ -23,7 +26,7 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
   const [contact, setContact] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [sent, setSent] = useState(false);
-  const [savedLocallyOnly, setSavedLocallyOnly] = useState(false);
+  const [reportId, setReportId] = useState('');
   const [error, setError] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -35,7 +38,6 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
     }
     setSubmitting(true);
     setError('');
-    setSavedLocallyOnly(false);
 
     const payload = {
       type,
@@ -44,9 +46,12 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
       description: trimmed,
       reporterName: reporterName.trim() || 'لاعب',
       contact: contact.trim(),
+      reporterLegendKey: getStoredLegendKey() || undefined,
+      reporterPlayerId: getOrCreateSessionPlayerId(),
+      reporterUsername: reporterUsername || undefined,
     };
 
-    const result = await apiFetchJson<{ ok?: boolean; error?: string }>(
+    let result = await apiFetchJson<{ ok?: boolean; report?: { id?: string }; error?: string }>(
       '/api/reports',
       {
         method: 'POST',
@@ -55,35 +60,35 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
       { unlockStorageOnGesture: true }
     );
 
+    // Retry once immediately if first attempt hit a transient connection hiccup
+    if (!result.ok || !result.data?.ok) {
+      await new Promise((r) => window.setTimeout(r, 450));
+      result = await apiFetchJson<{ ok?: boolean; report?: { id?: string }; error?: string }>(
+        '/api/reports',
+        {
+          method: 'POST',
+          body: JSON.stringify(payload),
+        },
+        { unlockStorageOnGesture: false }
+      );
+    }
+
     setSubmitting(false);
 
     if (result.ok && result.data?.ok) {
       SoundFX.playCorrect();
-      setSent(true);
-      return;
-    }
-
-    if (result.isHtmlOrStatic || result.networkError) {
-      const localEntry: BugReport = {
-        id: `rep_local_${Date.now()}`,
-        type: payload.type,
-        gameId: payload.gameId,
-        gameTitle: payload.gameTitle,
-        description: payload.description,
-        reporterName: payload.reporterName,
-        contact: payload.contact || undefined,
-        status: 'new',
-        createdAt: new Date().toISOString(),
-      };
-      saveLocalReports([localEntry, ...loadLocalReports()]);
-      SoundFX.playCorrect();
-      setSavedLocallyOnly(true);
+      setReportId(String(result.data.report?.id || ''));
       setSent(true);
       return;
     }
 
     SoundFX.playWrong();
-    setError(String(result.data?.error || `تعذّر إرسال البلاغ (${result.status}).`));
+    setError(
+      String(
+        result.data?.error ||
+          'تعذّر الوصول للخادم حالياً لإرسال البلاغ. تأكد من الاتصال بالإنترنت واضغط إرسال مجدداً.'
+      )
+    );
   };
 
   return (
@@ -116,19 +121,24 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
             <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
               <CheckCircle2 className="w-9 h-9" />
             </div>
-            <h3 className="text-xl font-black text-[#23140E]">تم استلام بلاغك بنجاح!</h3>
+            <h3 className="text-xl font-black text-[#23140E]">تم إرسال بلاغك مباشرةً للإدارة!</h3>
             <p className="text-sm text-[#5A3E32] font-readex">
-              {savedLocallyOnly
-                ? 'تم حفظ بلاغك محلياً. لإرساله مباشرة إلى فريق المنصة افتح الصفحة في تبويب مستقل وأعد الإرسال.'
-                : 'تم إرسال بلاغك مباشرةً إلى الفريق المختص. شكراً لمساهمتك في تطوير منصة جَمْر!'}
+              وصل بلاغك فوراً إلى لوحة الإدارة وسيتم مراجعته والتعامل معه. شكراً لمساهمتك في تطوير منصة جَمْر!
             </p>
-            <button
-              type="button"
-              onClick={onClose}
-              className="px-6 py-2.5 rounded-xl bg-gradient-to-l from-orange-500 to-amber-500 text-white font-black text-sm cursor-pointer shadow-sm"
-            >
-              إغلاق
-            </button>
+            {reportId && (
+              <div className="inline-block px-3.5 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-mono font-bold text-[#6B4E40]">
+                رقم البلاغ: {reportId}
+              </div>
+            )}
+            <div>
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-6 py-2.5 rounded-xl bg-gradient-to-l from-orange-500 to-amber-500 text-white font-black text-sm cursor-pointer shadow-sm"
+              >
+                إغلاق
+              </button>
+            </div>
           </div>
         ) : (
           <form onSubmit={handleSubmit} noValidate className="p-6 space-y-4">
@@ -212,7 +222,7 @@ export const BugReportModal: React.FC<BugReportModalProps> = ({
               className="w-full flex items-center justify-center gap-2 rounded-xl bg-gradient-to-l from-orange-500 to-amber-500 hover:from-orange-400 hover:to-amber-400 text-white font-black py-3.5 px-6 text-sm shadow-md cursor-pointer disabled:opacity-60"
             >
               <Send className="w-4 h-4" />
-              <span>{submitting ? 'جاري الإرسال...' : 'إرسال البلاغ للإدارة'}</span>
+              <span>{submitting ? 'جاري الإرسال المباشر...' : 'إرسال البلاغ للإدارة'}</span>
             </button>
           </form>
         )}

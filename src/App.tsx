@@ -32,6 +32,17 @@ import { JamrLiveStudio } from './components/JamrLiveStudio';
 import { AdminPerksModal } from './components/AdminPerksModal';
 import { HackerMatrixOverlay } from './components/HackerMatrixOverlay';
 import { MouseTrailOverlay } from './components/MouseTrailOverlay';
+import { LegendsPage } from './components/legends/LegendsPage';
+import { PlayerLegendProfileModal } from './components/legends/PlayerLegendProfileModal';
+import { BadgeUnlockCelebration } from './components/legends/BadgeUnlockCelebration';
+import {
+  ackLegendUnlocks,
+  getStoredLegendKey,
+  registerLegendIdentity,
+  setStoredLegendKey,
+  UnlockedBadgeNotification,
+} from './utils/legendsClient';
+import { isClientOnDevAdminHost } from './utils/adminHostGuard';
 import { CharacterReactionProvider } from './context/CharacterReactionContext';
 import {
   applyThemeConfig,
@@ -80,7 +91,8 @@ type ViewMode =
   | { kind: 'offline'; game: GameConfig; matchKey: number }
   | { kind: 'online'; tab: 'create' | 'join'; gameId?: string; roomCode?: string; matchKey: number }
   | { kind: 'live'; overlayLiveId?: string }
-  | { kind: 'whj' };
+  | { kind: 'whj' }
+  | { kind: 'legends' };
 
 export default function App() {
   const [playerName, setPlayerName] = useState<string>(() => {
@@ -156,21 +168,22 @@ export default function App() {
   const [mouseMode, setMouseMode] = useState<boolean>(() => loadMouseMode());
   const [alhamdanArmed, setAlhamdanArmed] = useState<boolean>(() => loadAlhamdanArmed());
   const [liveUnlocked, setLiveUnlocked] = useState<boolean>(() => loadLiveModeUnlocked());
-  const [adminUnlocked, setAdminUnlocked] = useState<boolean>(() => {
+  const [adminUnlocked, setAdminUnlocked] = useState<boolean>(false);
+  const [adminToken, setAdminToken] = useState<string | null>(null);
+
+  useEffect(() => {
+    // Clear any legacy localStorage admin keys so admin sessions stay strictly in memory
     try {
-      return window.localStorage.getItem('jamr_admin_unlocked_v1') === 'true';
+      window.localStorage.removeItem('jamr_admin_unlocked_v1');
+      window.localStorage.removeItem('jamr_admin_token_v1');
     } catch {
-      return false;
+      // ignore
     }
-  });
-  const [adminToken, setAdminToken] = useState<string | null>(() => {
-    try {
-      return window.localStorage.getItem('jamr_admin_token_v1');
-    } catch {
-      return null;
-    }
-  });
+  }, []);
   const [showAdminModal, setShowAdminModal] = useState(false);
+  const [myLegendKey, setMyLegendKey] = useState<string>(() => getStoredLegendKey());
+  const [viewingLegendKey, setViewingLegendKey] = useState<string | null>(null);
+  const [badgeUnlockQueue, setBadgeUnlockQueue] = useState<UnlockedBadgeNotification[]>([]);
 
   const hasPlus = isPlusActive(plusStatus);
   const visibleGames = eduMode ? [] : games;
@@ -228,6 +241,50 @@ export default function App() {
       cancelled = true;
     };
   }, [accountSession?.token]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Sync JAMR LEGENDS identity & collect any newly unlocked badge notifications
+  const enqueueUnlockedBadges = useCallback((items: UnlockedBadgeNotification[]) => {
+    if (!Array.isArray(items) || items.length === 0) return;
+    setBadgeUnlockQueue((prev) => {
+      const existing = new Set(prev.map((x) => x.badgeId));
+      const fresh = items.filter((x) => x && x.badgeId && !existing.has(x.badgeId));
+      return fresh.length > 0 ? [...prev, ...fresh] : prev;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!playerName) return;
+    let cancelled = false;
+    void registerLegendIdentity({
+      displayName: playerName,
+      avatar: playerAvatar,
+      avatarBg: playerAvatarBg,
+      isPlus: hasPlus,
+      accountToken: accountSession?.token,
+    }).then((res) => {
+      if (cancelled || !res?.playerKey) return;
+      setMyLegendKey(res.playerKey);
+      if (Array.isArray(res.newlyUnlocked) && res.newlyUnlocked.length > 0) {
+        enqueueUnlockedBadges(res.newlyUnlocked);
+      } else if (Array.isArray(res.profile?.unseenUnlocks) && res.profile.unseenUnlocks.length > 0) {
+        enqueueUnlockedBadges(res.profile.unseenUnlocks);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [playerName, playerAvatar, playerAvatarBg, hasPlus, accountSession?.token, enqueueUnlockedBadges]);
+
+  useEffect(() => {
+    const onUnlocked = (e: Event) => {
+      const ce = e as CustomEvent<UnlockedBadgeNotification[]>;
+      if (Array.isArray(ce.detail) && ce.detail.length > 0) {
+        enqueueUnlockedBadges(ce.detail);
+      }
+    };
+    window.addEventListener('jamr:badges_unlocked', onUnlocked);
+    return () => window.removeEventListener('jamr:badges_unlocked', onUnlocked);
+  }, [enqueueUnlockedBadges]);
 
   const lastCatalogVersionRef = React.useRef<number | null>(null);
 
@@ -409,6 +466,36 @@ export default function App() {
       setLiveToastNotif((curr) => (curr?.id === notif.id ? null : curr));
     }, 5500);
   }, []);
+
+  // Poll persistent server notifications (e.g. when admin resolves player's bug report)
+  const seenLegendNotifIdsRef = React.useRef<Set<string>>(new Set());
+  useEffect(() => {
+    if (!myLegendKey) return;
+    let cancelled = false;
+    const check = async () => {
+      const res = await apiFetchJson<{ ok?: boolean; notifications?: AppNotification[] }>(
+        `/api/legends/notifications?legendKey=${encodeURIComponent(myLegendKey)}`
+      );
+      if (cancelled || !res.ok || !Array.isArray(res.data?.notifications)) return;
+      const unread = res.data.notifications.filter((n) => !n.read && !seenLegendNotifIdsRef.current.has(n.id));
+      if (unread.length > 0) {
+        unread.forEach((n) => {
+          seenLegendNotifIdsRef.current.add(n.id);
+          handleIncomingNotification(n);
+        });
+        void apiFetchJson('/api/legends/notifications/read', {
+          method: 'POST',
+          body: JSON.stringify({ legendKey: myLegendKey }),
+        });
+      }
+    };
+    void check();
+    const t = window.setInterval(() => void check(), 15000);
+    return () => {
+      cancelled = true;
+      clearInterval(t);
+    };
+  }, [myLegendKey, handleIncomingNotification]);
 
   const handleClaimAdminUsername = useCallback(
     async (
@@ -785,33 +872,22 @@ export default function App() {
   };
 
   const handleUnlockAdmin = (token: string | null) => {
-    try {
-      window.localStorage.setItem('jamr_admin_unlocked_v1', 'true');
-      if (token) window.localStorage.setItem('jamr_admin_token_v1', token);
-    } catch {
-      // ignore
-    }
+    if (!isClientOnDevAdminHost() || !token) return;
     setAdminUnlocked(true);
-    if (token) setAdminToken(token);
+    setAdminToken(token);
     setShowAdminModal(true);
     SoundFX.playWin();
     handleIncomingNotification({
       id: `admin2_on_${Date.now()}`,
       type: 'system',
       title: 'تم تفعيل صلاحيات الأدمن',
-      body: 'يمكنك الآن الوصول إلى لوحة مزايا الأدمن من قائمة المزيد.',
+      body: 'يمكنك الآن الوصول إلى لوحة القيادة الفائقة للأدمن من قائمة المزيد.',
       createdAt: Date.now(),
       read: false,
     });
   };
 
   const handleDisableAdmin = () => {
-    try {
-      window.localStorage.removeItem('jamr_admin_unlocked_v1');
-      window.localStorage.removeItem('jamr_admin_token_v1');
-    } catch {
-      // ignore
-    }
     setAdminUnlocked(false);
     setAdminToken(null);
     setShowAdminModal(false);
@@ -964,6 +1040,14 @@ export default function App() {
           onOpenAdminPanel={() => setShowAdminModal(true)}
           liveUnlocked={liveUnlocked}
           onOpenJamrLive={() => setView({ kind: 'live' })}
+          onOpenLegends={() => {
+            setOnlineMatchActive(false);
+            setView({ kind: 'legends' });
+          }}
+          onOpenMyLegendProfile={() => {
+            if (myLegendKey) setViewingLegendKey(myLegendKey);
+            else setView({ kind: 'legends' });
+          }}
         />
         )}
 
@@ -1026,6 +1110,11 @@ export default function App() {
                 setView({ kind: 'online', tab: 'join', matchKey: Date.now() })
               }
               onShowMaintenance={(g) => setMaintenanceGame(g)}
+              onOpenLegends={() => setView({ kind: 'legends' })}
+              onOpenMyLegendProfile={() => {
+                if (myLegendKey) setViewingLegendKey(myLegendKey);
+                else setView({ kind: 'legends' });
+              }}
             />
           )}
 
@@ -1095,6 +1184,7 @@ export default function App() {
               games={visibleGames}
               barrahCategories={barrahCategories}
               onMatchStateChange={setOnlineMatchActive}
+              onOpenLegendProfile={(lk) => setViewingLegendKey(lk)}
               onExit={() => {
                 setOnlineMatchActive(false);
                 setActiveRoomCode(null);
@@ -1129,6 +1219,14 @@ export default function App() {
               </button>
             </div>
           )}
+
+          {view.kind === 'legends' && (
+            <LegendsPage
+              myLegendKey={myLegendKey}
+              onOpenProfile={(lk) => setViewingLegendKey(lk)}
+              onBack={() => setView({ kind: 'home' })}
+            />
+          )}
         </main>
 
         {view.kind !== 'whj' && <Footer onOpenReport={() => setShowReportModal(true)} />}
@@ -1160,6 +1258,7 @@ export default function App() {
           <BugReportModal
             games={visibleGames}
             defaultReporterName={playerName}
+            reporterUsername={username}
             onClose={() => setShowReportModal(false)}
           />
         )}
@@ -1258,12 +1357,34 @@ export default function App() {
               setShowSecretCodesModal(false);
               handleUnlockAdmin(tok);
             }}
+            onTropheUnlocked={(newly, pk) => {
+              setShowSecretCodesModal(false);
+              if (pk) {
+                setStoredLegendKey(pk);
+                setMyLegendKey(pk);
+              }
+              const list = (newly || []) as UnlockedBadgeNotification[];
+              if (list.length > 0) {
+                enqueueUnlockedBadges(list);
+              }
+              handleIncomingNotification({
+                id: `trophe_on_${Date.now()}`,
+                type: 'system',
+                title: 'تم فتح جميع الإنجازات (trophe)',
+                body: 'يمكنك الآن مشاهدة كل الشارات السرية وطريقة الحصول عليها من ملف إنجازاتك.',
+                createdAt: Date.now(),
+                read: false,
+              });
+              if (pk || myLegendKey) {
+                setViewingLegendKey(pk || myLegendKey);
+              }
+            }}
             onCheatActivated={(updated) => setActiveCheats(updated)}
             onClose={() => setShowSecretCodesModal(false)}
           />
         )}
 
-        {showAdminModal && adminUnlocked && (
+        {showAdminModal && adminUnlocked && isClientOnDevAdminHost() && (
           <AdminPerksModal
             adminToken={adminToken}
             games={games}
@@ -1337,6 +1458,33 @@ export default function App() {
           <MaintenanceModal
             game={maintenanceGame}
             onClose={() => setMaintenanceGame(null)}
+          />
+        )}
+
+        {viewingLegendKey && (
+          <PlayerLegendProfileModal
+            playerKey={viewingLegendKey}
+            accountToken={accountSession?.token}
+            onClose={() => setViewingLegendKey(null)}
+          />
+        )}
+
+        {badgeUnlockQueue.length > 0 && (
+          <BadgeUnlockCelebration
+            queue={badgeUnlockQueue}
+            onDismissAll={() => {
+              setBadgeUnlockQueue([]);
+              if (myLegendKey) {
+                void ackLegendUnlocks(accountSession?.token);
+              }
+            }}
+            onOpenProfile={() => {
+              setBadgeUnlockQueue([]);
+              if (myLegendKey) {
+                void ackLegendUnlocks(accountSession?.token);
+                setViewingLegendKey(myLegendKey);
+              }
+            }}
           />
         )}
       </div>

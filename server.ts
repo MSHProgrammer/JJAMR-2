@@ -81,8 +81,25 @@ import {
   handleJamrLiveWsMessage,
   registerJamrLiveRoutes,
 } from './jamrLiveServer.ts';
+import type { LeaderboardCategory } from './legendsEngine.ts';
+import {
+  createLegendsEngine,
+  reconcileLegendsStore,
+  sanitizeLegendKey,
+} from './legendsEngine.ts';
 
-const PORT = Number(process.env.PORT) || 3000;
+function getCliFlag(name: string): string | undefined {
+  const idx = process.argv.indexOf(name);
+  if (idx !== -1 && process.argv[idx + 1] && !process.argv[idx + 1].startsWith('--')) {
+    return process.argv[idx + 1];
+  }
+  const prefix = `${name}=`;
+  const eq = process.argv.find((a) => a.startsWith(prefix));
+  return eq ? eq.slice(prefix.length) : undefined;
+}
+
+const PORT = Number(getCliFlag('--port') || process.env.PORT) || 3000;
+const HOST = getCliFlag('--host') || process.env.HOST || '0.0.0.0';
 const STORE_PATH = path.resolve(process.cwd(), 'jamr_data_store.json');
 
 // ---------------------------------------------------------------------------
@@ -210,9 +227,12 @@ function loadAndReconcileStore(): DataStoreSnapshot {
       parsed.bridgeConfig && typeof parsed.bridgeConfig === 'object'
         ? parsed.bridgeConfig
         : { mainGameUrl: '', bridgeKey: '1100321', totalBridgeRequests: 0 },
+    legends: reconcileLegendsStore(parsed.legends),
   };
 
-  persistStore(store);
+  if (!fs.existsSync(STORE_PATH)) {
+    persistStore(store);
+  }
   return store;
 }
 
@@ -228,6 +248,84 @@ function persistStore(store: DataStoreSnapshot): void {
 }
 
 let dataStore: DataStoreSnapshot = loadAndReconcileStore();
+
+const legendsEngine = createLegendsEngine({
+  getStore: () => {
+    if (!dataStore.legends) {
+      dataStore.legends = reconcileLegendsStore(undefined);
+    }
+    return dataStore.legends;
+  },
+  persist: () => persistStore(dataStore),
+  getGameTitle: (gameId) => dataStore.games.find((g) => g.id === gameId)?.title || gameId,
+  onBadgesUnlocked: (playerKey, unlocked) => {
+    const payload = JSON.stringify({
+      type: 'badge_unlocked',
+      playerKey,
+      badges: unlocked,
+    });
+    clients.forEach((meta) => {
+      if (meta.legendKey === playerKey && meta.ws.readyState === WebSocket.OPEN) {
+        meta.ws.send(payload);
+      }
+    });
+  },
+  onStoreChanged: (reason) => {
+    scheduleAdminBroadcast(reason);
+  },
+});
+
+function resolveCallerLegendKey(req: Request, body?: Record<string, unknown>): string {
+  const acc = resolveAccountFromToken(req.headers.authorization, body?.accountToken);
+  if (acc) {
+    const res = legendsEngine.registerIdentity({
+      legendKey: body?.legendKey || req.headers['x-legend-key'],
+      displayName: acc.displayName,
+      avatar: acc.avatar,
+      avatarBg: acc.avatarBg,
+      isPlus: Boolean(acc.plus?.isActive),
+      accountEmail: acc.email,
+    });
+    return res.playerKey;
+  }
+  return sanitizeLegendKey(req.headers['x-legend-key'] || req.query.legendKey || body?.legendKey);
+}
+
+function decoratePlayerWithLegend(player: Player, legendKeyRaw?: unknown): Player {
+  const key = sanitizeLegendKey(legendKeyRaw);
+  if (!key) return player;
+  legendsEngine.getOrCreateProfile(key, {
+    displayName: player.name,
+    avatar: player.avatar,
+    avatarBg: player.avatarBg,
+    isPlus: player.isPlus,
+  });
+  const dec = legendsEngine.getRoomPlayerDecoration(key);
+  if (!dec) return { ...player, legendKey: key };
+  return {
+    ...player,
+    legendKey: dec.legendKey,
+    equippedTitle: dec.equippedTitle,
+    favoriteBadgeId: dec.favoriteBadgeId,
+    favoriteBadgeName: dec.favoriteBadgeName,
+    favoriteBadgeRarity: dec.favoriteBadgeRarity,
+    favoriteBadgeIconKey: dec.favoriteBadgeIconKey,
+  };
+}
+
+function trackSecretCodeUnlock(body: Record<string, unknown>, codeKey: string) {
+  const key = sanitizeLegendKey(body?.legendKey);
+  if (key && codeKey) {
+    legendsEngine.recordSecretCodeFound(key, codeKey);
+  }
+}
+
+function pickTopScorerIds(players: Player[]): string[] {
+  if (players.length === 0) return [];
+  const maxScore = Math.max(...players.map((p) => p.score || 0));
+  if (maxScore <= 0) return [players[0].id];
+  return players.filter((p) => (p.score || 0) === maxScore).map((p) => p.id);
+}
 
 // ---------------------------------------------------------------------------
 // Cloudflare Real IP, Rate Limiter & Admin Brute-Force Protection
@@ -258,13 +356,96 @@ function apiRateLimiter(req: Request, res: Response, next: NextFunction) {
 
 const adminTokens = new Map<string, number>(); // token -> expiresAt
 const failedLoginMap = new Map<string, { attempts: number; lockedUntil: number }>();
+const adminSubscribers = new Set<WebSocket>();
+const bannedEmails = new Set<string>();
+const bannedPlayerIds = new Set<string>();
+const savedRoomNames = new Map<string, Map<string, string>>(); // roomCode -> (playerId -> originalName)
+const savedRoomScores = new Map<string, Map<string, number>>(); // roomCode -> (playerId -> score)
+let globalMaintenanceMode = false;
+let adminAuditLog: Array<{ id: string; text: string; kind: string; timestamp: number }> = [];
+let adminBroadcastTimer: NodeJS.Timeout | null = null;
+
+function pushAdminAudit(text: string, kind = 'action') {
+  adminAuditLog.unshift({
+    id: `aud_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    text,
+    kind,
+    timestamp: Date.now(),
+  });
+  if (adminAuditLog.length > 150) adminAuditLog = adminAuditLog.slice(0, 150);
+}
+
+function isDevAdminHostname(raw: string): boolean {
+  const cleaned = raw.trim().toLowerCase();
+  if (!cleaned) return false;
+  let hostname = cleaned;
+  try {
+    if (cleaned.includes('://')) {
+      hostname = new URL(cleaned).hostname.toLowerCase();
+    } else {
+      hostname = cleaned.split('/')[0].split(':')[0].toLowerCase();
+    }
+  } catch {
+    hostname = cleaned.split('/')[0].split(':')[0].toLowerCase();
+  }
+  if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]') return true;
+  if (hostname.startsWith('ais-dev-')) return true;
+  return false;
+}
+
+function isRequestFromDevAdminHost(req: Request): boolean {
+  const xfhRaw = typeof req.headers['x-forwarded-host'] === 'string' ? req.headers['x-forwarded-host'].split(',')[0] : '';
+  const hostRaw = typeof req.headers.host === 'string' ? req.headers.host : '';
+  const servingHost = (xfhRaw || hostRaw).trim();
+  const origin = typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
+
+  // Strictly tie admin access to the actual serving host so shared (ais-pre-*) or
+  // external deployments can never unlock the admin panel.
+  if (!servingHost || !isDevAdminHostname(servingHost)) {
+    return false;
+  }
+  // If Origin is present (e.g. cross-origin POST/fetch), it must also be a dev host.
+  // Do NOT check Referer here because AI Studio preview iframes send Referer: https://aistudio.google.com/
+  // which previously broke same-origin GET /api/admin/snapshot with HTTP 404!
+  if (origin && !isDevAdminHostname(origin)) {
+    return false;
+  }
+  return true;
+}
+
+function isUpgradeFromDevAdminHost(req?: http.IncomingMessage): boolean {
+  if (!req) return false;
+  const xfhRaw = typeof req.headers['x-forwarded-host'] === 'string' ? req.headers['x-forwarded-host'].split(',')[0] : '';
+  const hostRaw = typeof req.headers.host === 'string' ? req.headers.host : '';
+  const servingHost = (xfhRaw || hostRaw).trim();
+  const origin = typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
+
+  if (!servingHost || !isDevAdminHostname(servingHost)) {
+    return false;
+  }
+  if (origin && !isDevAdminHostname(origin)) {
+    return false;
+  }
+  return true;
+}
+
+function isValidAdminToken(token?: string | null): boolean {
+  if (!token) return false;
+  const exp = adminTokens.get(token);
+  if (!exp || Date.now() > exp) {
+    adminTokens.delete(token);
+    return false;
+  }
+  return true;
+}
 
 function requireAdmin(req: Request, res: Response, next: NextFunction) {
+  if (!isRequestFromDevAdminHost(req)) {
+    return res.status(404).json({ error: 'Not found' });
+  }
   const auth = req.headers.authorization || '';
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
-  const exp = adminTokens.get(token);
-  if (!token || !exp || Date.now() > exp) {
-    if (token) adminTokens.delete(token);
+  if (!isValidAdminToken(token)) {
     return res.status(401).json({ error: 'جلسة الإدارة غير صالحة أو منتهية.' });
   }
   return next();
@@ -281,6 +462,7 @@ app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 // Edge cache control, CORS (for standalone Admin Portal), & rate limiting for /api
 const ALLOWED_CORS_ORIGINS = new Set([
   'https://aledara-jamr.vercel.app',
+  'https://jamr-rho.vercel.app',
   'https://ais-pre-hxpy5566j6xae4ya2hfuj2-546090154039.europe-west2.run.app',
   'https://ais-dev-hxpy5566j6xae4ya2hfuj2-546090154039.europe-west2.run.app',
 ]);
@@ -862,6 +1044,36 @@ async function dispatchBugReportEmail(report: BugReport): Promise<void> {
   }
 }
 
+function notifyReportResolved(report: BugReport): void {
+  if (report.resolvedNotified) return;
+  report.resolvedNotified = true;
+  const notif: AppNotification = {
+    id: `rep_res_${report.id}_${Date.now()}`,
+    type: 'system',
+    title: 'تم حل مشكلتك — شكراً للبلاغ',
+    body: `تعامل فريق إدارة جَمْر مع بلاغك (${report.gameTitle || 'المنصة العامة'}) وتم حل المشكلة. شكراً لمساهمتك معنا!`,
+    createdAt: Date.now(),
+    read: false,
+  };
+
+  if (report.reporterLegendKey) {
+    if (!dataStore.legendNotifications) dataStore.legendNotifications = {};
+    const existing = dataStore.legendNotifications[report.reporterLegendKey] || [];
+    dataStore.legendNotifications[report.reporterLegendKey] = [notif, ...existing].slice(0, 30);
+  }
+
+  const payload = JSON.stringify({ type: 'notification', notification: notif });
+  clients.forEach((meta) => {
+    if (meta.ws.readyState !== WebSocket.OPEN) return;
+    const matchLegend = Boolean(report.reporterLegendKey && meta.legendKey === report.reporterLegendKey);
+    const matchPid = Boolean(report.reporterPlayerId && meta.playerId === report.reporterPlayerId);
+    const matchUser = Boolean(report.reporterUsername && meta.username === report.reporterUsername);
+    if (matchLegend || matchPid || matchUser) {
+      meta.ws.send(payload);
+    }
+  });
+}
+
 async function createReportOnServer(body: Record<string, unknown>): Promise<{ status: number; json: Record<string, unknown> }> {
   const type = sanitizeText(String(body?.type || 'خلل تقني'), 80);
   const gameId = sanitizeText(String(body?.gameId || 'general'), 80);
@@ -869,6 +1081,9 @@ async function createReportOnServer(body: Record<string, unknown>): Promise<{ st
   const description = sanitizeText(String(body?.description || ''), 1500);
   const reporterName = sanitizeText(String(body?.reporterName || 'لاعب'), 80);
   const contact = sanitizeText(String(body?.contact || ''), 120);
+  const reporterLegendKey = sanitizeLegendKey(body?.reporterLegendKey) || undefined;
+  const reporterPlayerId = typeof body?.reporterPlayerId === 'string' ? sanitizeText(body.reporterPlayerId, 80) : undefined;
+  const reporterUsername = typeof body?.reporterUsername === 'string' ? normalizeUsername(body.reporterUsername) || undefined : undefined;
 
   if (!description || description.length < 2) {
     return { status: 400, json: { error: 'يرجى كتابة وصف واضح للبلاغ (حرفان على الأقل).' } };
@@ -882,13 +1097,19 @@ async function createReportOnServer(body: Record<string, unknown>): Promise<{ st
     description,
     reporterName: reporterName || 'لاعب',
     contact: contact || undefined,
+    reporterLegendKey,
+    reporterPlayerId,
+    reporterUsername,
     status: 'new',
     createdAt: new Date().toISOString(),
   };
 
   dataStore.reports.unshift(report);
   persistStore(dataStore);
-  await dispatchBugReportEmail(report);
+  pushAdminAudit(`بلاغ جديد (${report.type}) من ${report.reporterName}: ${report.description.slice(0, 60)}`, 'report');
+  scheduleAdminBroadcast('report_created');
+  // Fire-and-forget email relay so the API responds instantly without timing out
+  void dispatchBugReportEmail(report);
   return { status: 201, json: { ok: true, report } };
 }
 
@@ -1306,11 +1527,17 @@ app.get('/api/guess-price/live', async (req, res) => {
 });
 
 app.post('/api/cheats/redeem', (req, res) => {
-  const result = redeemCheatOnServer((req.body || {}) as Record<string, unknown>);
+  const result = redeemCheatOnServer(
+    (req.body || {}) as Record<string, unknown>,
+    isRequestFromDevAdminHost(req)
+  );
   return res.status(result.status).json(result.json);
 });
 
-function redeemCheatOnServer(body: Record<string, unknown>): { status: number; json: Record<string, unknown> } {
+function redeemCheatOnServer(
+  body: Record<string, unknown>,
+  isDevAdminHost = false
+): { status: number; json: Record<string, unknown> } {
   const rawCode = normalizeDigits(String(body?.code || '').trim());
   if (!rawCode) {
     return { status: 400, json: { ok: false, error: 'أدخل الكود السري أولاً.' } };
@@ -1319,6 +1546,7 @@ function redeemCheatOnServer(body: Record<string, unknown>): { status: number; j
   const normalizedCode = rawCode.replace(/\s+/g, '').toLowerCase();
 
   if (normalizedCode === 'pls1' || normalizedCode === 'pls') {
+    trackSecretCodeUnlock(body, 'pls1');
     return {
       status: 200,
       json: {
@@ -1330,6 +1558,7 @@ function redeemCheatOnServer(body: Record<string, unknown>): { status: number; j
   }
 
   if (rawCode.toLowerCase() === 'edu') {
+    trackSecretCodeUnlock(body, 'edu');
     return {
       status: 200,
       json: {
@@ -1341,6 +1570,7 @@ function redeemCheatOnServer(body: Record<string, unknown>): { status: number; j
   }
 
   if (rawCode.toLowerCase() === 'live') {
+    trackSecretCodeUnlock(body, 'live');
     return {
       status: 200,
       json: {
@@ -1352,6 +1582,7 @@ function redeemCheatOnServer(body: Record<string, unknown>): { status: number; j
   }
 
   if (rawCode.toLowerCase() === 'galaxy') {
+    trackSecretCodeUnlock(body, 'galaxy');
     return {
       status: 200,
       json: {
@@ -1362,9 +1593,17 @@ function redeemCheatOnServer(body: Record<string, unknown>): { status: number; j
     };
   }
 
-  if (rawCode.toLowerCase() === 'admin1029') {
+  if (normalizedCode === '2983746501') {
+    if (!isDevAdminHost) {
+      return {
+        status: 400,
+        json: { ok: false, error: 'الكود السري غير صحيح أو معطّل.' },
+      };
+    }
     const token = crypto.randomBytes(32).toString('hex');
     adminTokens.set(token, Date.now() + 12 * 60 * 60 * 1000);
+    pushAdminAudit('تم فتح جلسة الأدمن بنجاح من بيئة التطوير.', 'auth');
+    scheduleAdminBroadcast('admin_login');
     return {
       status: 200,
       json: {
@@ -1376,7 +1615,24 @@ function redeemCheatOnServer(body: Record<string, unknown>): { status: number; j
     };
   }
 
+  if (normalizedCode === 'trophe') {
+    const tropheRes = legendsEngine.unlockAndRevealAllForTrophe(body.legendKey);
+    trackSecretCodeUnlock({ ...body, legendKey: tropheRes.playerKey }, 'trophe');
+    return {
+      status: 200,
+      json: {
+        ok: true,
+        kind: 'trophe_mode',
+        playerKey: tropheRes.playerKey,
+        newlyUnlocked: tropheRes.newlyUnlocked,
+        totalUnlockedCount: tropheRes.totalUnlockedCount,
+        message: 'تم فتح جميع الإنجازات والشارات وكشف طريقة الحصول عليها!',
+      },
+    };
+  }
+
   if (normalizedCode === 'whj') {
+    trackSecretCodeUnlock(body, 'whj');
     return {
       status: 200,
       json: {
@@ -1388,6 +1644,7 @@ function redeemCheatOnServer(body: Record<string, unknown>): { status: number; j
   }
 
   if (normalizedCode === 'alhamdan') {
+    trackSecretCodeUnlock(body, 'alhamdan');
     return {
       status: 200,
       json: {
@@ -1399,6 +1656,7 @@ function redeemCheatOnServer(body: Record<string, unknown>): { status: number; j
   }
 
   if (normalizedCode === '1010') {
+    trackSecretCodeUnlock(body, '1010');
     return {
       status: 200,
       json: {
@@ -1410,6 +1668,7 @@ function redeemCheatOnServer(body: Record<string, unknown>): { status: number; j
   }
 
   if (normalizedCode === 'mouse') {
+    trackSecretCodeUnlock(body, 'mouse');
     return {
       status: 200,
       json: {
@@ -1430,6 +1689,7 @@ function redeemCheatOnServer(body: Record<string, unknown>): { status: number; j
   }
 
   match.usageCount = (match.usageCount || 0) + 1;
+  trackSecretCodeUnlock(body, `custom_${match.id}`);
   persistStore(dataStore);
 
   const effect = CHEAT_EFFECTS_CATALOG.find((e) => e.id === match.effectId) || {
@@ -1679,6 +1939,10 @@ function registerAccountOnServer(body: Record<string, unknown>): { status: numbe
     return { status: 400, json: { ok: false, error: 'كلمة السر يجب أن تكون 4 أحرف على الأقل.' } };
   }
 
+  if (bannedEmails.has(email)) {
+    return { status: 403, json: { ok: false, error: 'تم حظر هذا البريد الإلكتروني من قبل الإدارة.' } };
+  }
+
   const accounts = (dataStore.accounts = dataStore.accounts || {});
   if (accounts[email]) {
     return { status: 409, json: { ok: false, error: 'هذا البريد مسجّل مسبقاً، اختر تسجيل الدخول لحسابك.' } };
@@ -1720,6 +1984,9 @@ function loginAccountOnServer(body: Record<string, unknown>): { status: number; 
   const accounts = (dataStore.accounts = dataStore.accounts || {});
   const account = accounts[email];
 
+  if (bannedEmails.has(email)) {
+    return { status: 403, json: { ok: false, error: 'تم حظر هذا الحساب من قبل الإدارة.' } };
+  }
   if (!account || !verifyPassword(password, account.passwordHash)) {
     return { status: 401, json: { ok: false, error: 'البريد الإلكتروني أو كلمة السر غير صحيحة.' } };
   }
@@ -2824,6 +3091,9 @@ app.post('/api/notifications/read', (req, res) => {
 // Admin Authentication & Protected Endpoints
 // ---------------------------------------------------------------------------
 app.post('/api/admin/login', (req, res) => {
+  if (!isRequestFromDevAdminHost(req)) {
+    return res.status(401).json({ error: 'كلمة المرور غير صحيحة.' });
+  }
   const ip = getClientIp(req);
   const now = Date.now();
   const failRecord = failedLoginMap.get(ip);
@@ -3274,7 +3544,11 @@ app.put('/api/admin/reports/:id', requireAdmin, (req, res) => {
   const status = req.body?.status;
   if (['new', 'investigating', 'resolved'].includes(status)) {
     dataStore.reports[idx] = { ...dataStore.reports[idx], status };
+    if (status === 'resolved') {
+      notifyReportResolved(dataStore.reports[idx]);
+    }
     persistStore(dataStore);
+    scheduleAdminBroadcast('report_updated');
   }
   return res.json({ report: dataStore.reports[idx] });
 });
@@ -3282,7 +3556,169 @@ app.put('/api/admin/reports/:id', requireAdmin, (req, res) => {
 app.delete('/api/admin/reports/:id', requireAdmin, (req, res) => {
   dataStore.reports = dataStore.reports.filter((r) => r.id !== req.params.id);
   persistStore(dataStore);
+  scheduleAdminBroadcast('report_deleted');
   return res.json({ ok: true });
+});
+
+// Super Admin Live Snapshot, Accounts CRUD & Unified Action Endpoint
+app.get('/api/admin/snapshot', requireAdmin, (_req, res) => {
+  return res.json({ ok: true, snapshot: buildAdminSnapshot() });
+});
+
+app.delete('/api/admin/accounts/:email', requireAdmin, (req, res) => {
+  const email = normalizeEmail(decodeURIComponent(req.params.email || ''));
+  const result = executeSuperAdminAction({ action: 'account_delete', email });
+  return res.status(result.ok ? 200 : 400).json(result);
+});
+
+app.post('/api/admin/action', requireAdmin, (req, res) => {
+  const result = executeSuperAdminAction((req.body || {}) as Record<string, unknown>);
+  return res.status(result.ok ? 200 : 400).json(result);
+});
+
+// ---------------------------------------------------------------------------
+// JAMR LEGENDS (أساطير جمر) — Public & Player Endpoints
+// ---------------------------------------------------------------------------
+app.get('/api/legends/leaderboard', (req, res) => {
+  const rawCat = String(req.query.category || 'overall') as LeaderboardCategory;
+  const allowedCats: LeaderboardCategory[] = ['overall', 'wins', 'matches', 'rarest', 'weekly', 'monthly'];
+  const category: LeaderboardCategory = allowedCats.includes(rawCat) ? rawCat : 'overall';
+  const limit = Number(req.query.limit) || 50;
+  return res.json(legendsEngine.buildLeaderboard(category, limit));
+});
+
+app.get('/api/legends/catalog', (req, res) => {
+  const viewerKey = resolveCallerLegendKey(req);
+  return res.json(legendsEngine.buildCatalogResponse(viewerKey || undefined));
+});
+
+app.get('/api/legends/me', (req, res) => {
+  const key = resolveCallerLegendKey(req);
+  if (!key) {
+    return res.json({ ...legendsEngine.buildCatalogResponse(), profile: null });
+  }
+  const prof = legendsEngine.buildProfileResponse(key, key);
+  return res.json(prof || { ...legendsEngine.buildCatalogResponse(), profile: null });
+});
+
+app.get('/api/legends/profile/:playerKey', (req, res) => {
+  const targetKey = sanitizeLegendKey(decodeURIComponent(req.params.playerKey || ''));
+  if (!targetKey) return res.status(400).json({ ok: false, error: 'معرّف اللاعب غير صالح.' });
+  const viewerKey = resolveCallerLegendKey(req);
+  const prof = legendsEngine.buildProfileResponse(targetKey, viewerKey || undefined);
+  if (!prof) return res.status(404).json({ ok: false, error: 'ملف اللاعب غير موجود.' });
+  return res.json(prof);
+});
+
+app.post('/api/legends/register-identity', (req, res) => {
+  const body = (req.body || {}) as Record<string, unknown>;
+  const acc = resolveAccountFromReq(req);
+  const result = legendsEngine.registerIdentity({
+    legendKey: body.legendKey || req.headers['x-legend-key'],
+    displayName: body.displayName || acc?.displayName,
+    avatar: body.avatar || acc?.avatar,
+    avatarBg: body.avatarBg || acc?.avatarBg,
+    isPlus: body.isPlus ?? acc?.plus?.isActive,
+    accountEmail: acc?.email,
+  });
+  return res.json(result);
+});
+
+app.post('/api/legends/equip', (req, res) => {
+  const body = (req.body || {}) as Record<string, unknown>;
+  const key = resolveCallerLegendKey(req, body);
+  if (!key) return res.status(400).json({ ok: false, error: 'يرجى تسجيل ملفك أولاً.' });
+  const result = legendsEngine.equipForPlayer({
+    playerKey: key,
+    equippedTitle: body.equippedTitle === null ? null : typeof body.equippedTitle === 'string' ? body.equippedTitle : undefined,
+    favoriteBadgeId: body.favoriteBadgeId === null ? null : typeof body.favoriteBadgeId === 'string' ? body.favoriteBadgeId : undefined,
+  });
+  if (!result.ok) return res.status(400).json(result);
+  // Immediately update active rooms where this player is sitting
+  const dec = legendsEngine.getRoomPlayerDecoration(key);
+  if (dec) {
+    rooms.forEach((rm, code) => {
+      if (rm.players.some((p) => p.legendKey === key)) {
+        rm.players = rm.players.map((p) =>
+          p.legendKey === key
+            ? {
+                ...p,
+                equippedTitle: dec.equippedTitle,
+                favoriteBadgeId: dec.favoriteBadgeId,
+                favoriteBadgeName: dec.favoriteBadgeName,
+                favoriteBadgeRarity: dec.favoriteBadgeRarity,
+                favoriteBadgeIconKey: dec.favoriteBadgeIconKey,
+              }
+            : p
+        );
+        rooms.set(code, rm);
+        broadcastRoom(code);
+      }
+    });
+  }
+  return res.json(result);
+});
+
+app.post('/api/legends/ack-unlocks', (req, res) => {
+  const body = (req.body || {}) as Record<string, unknown>;
+  const key = resolveCallerLegendKey(req, body);
+  if (!key) return res.json({ ok: true });
+  return res.json(legendsEngine.ackUnlocks(key));
+});
+
+app.get('/api/legends/notifications', (req, res) => {
+  const key = resolveCallerLegendKey(req);
+  if (!key) return res.json({ ok: true, notifications: [] });
+  const list = dataStore.legendNotifications?.[key] || [];
+  return res.json({ ok: true, notifications: list });
+});
+
+app.post('/api/legends/notifications/read', (req, res) => {
+  const body = (req.body || {}) as Record<string, unknown>;
+  const key = resolveCallerLegendKey(req, body);
+  if (key && dataStore.legendNotifications?.[key]) {
+    dataStore.legendNotifications[key] = dataStore.legendNotifications[key].map((n) => ({ ...n, read: true }));
+    persistStore(dataStore);
+  }
+  return res.json({ ok: true });
+});
+
+// Admin Badge Management Endpoints (strictly requireAdmin + Dev Host)
+app.get('/api/admin/legends/badges', requireAdmin, (_req, res) => {
+  return res.json(legendsEngine.buildAdminLegendsSnapshot());
+});
+
+app.get('/api/admin/legends/logs', requireAdmin, (_req, res) => {
+  const snap = legendsEngine.buildAdminLegendsSnapshot();
+  return res.json({ ok: true, awardLog: snap.awardLog });
+});
+
+app.post('/api/admin/legends/badges', requireAdmin, (req, res) => {
+  const result = legendsEngine.adminCreateOrUpdateBadge((req.body || {}) as Record<string, unknown>);
+  return res.status(result.ok ? 201 : 400).json(result);
+});
+
+app.put('/api/admin/legends/badges/:id', requireAdmin, (req, res) => {
+  const result = legendsEngine.adminCreateOrUpdateBadge((req.body || {}) as Record<string, unknown>, req.params.id);
+  return res.status(result.ok ? 200 : 400).json(result);
+});
+
+app.delete('/api/admin/legends/badges/:id', requireAdmin, (req, res) => {
+  const result = legendsEngine.adminDeleteBadge(req.params.id);
+  return res.status(result.ok ? 200 : 400).json(result);
+});
+
+app.post('/api/admin/legends/grant', requireAdmin, (req, res) => {
+  const body = (req.body || {}) as Record<string, unknown>;
+  const result = legendsEngine.adminGrantBadge({
+    playerKey: String(body.playerKey || ''),
+    badgeId: String(body.badgeId || ''),
+    reason: String(body.reason || ''),
+  });
+  if (result.ok) {
+    pushAdminAudit(`تم منح شارة [${body.badgeId}] يدوياً للاعب [${body.playerKey}]`, 'legends');
+  }
+  return res.status(result.ok ? 200 : 400).json(result);
 });
 
 // Export & Import Backup
@@ -3425,8 +3861,11 @@ interface ClientMeta {
   ws: WebSocket;
   playerId: string;
   username?: string | null;
+  legendKey?: string | null;
   roomCode: string | null;
   watchingTvCode?: string | null;
+  isDevAdminHost?: boolean;
+  isAdminSubscriber?: boolean;
 }
 
 const rooms = new Map<string, RoomState>();
@@ -3496,6 +3935,884 @@ function sanitizeRoomForClient(room: RoomState): RoomState {
 
 const alhamdanUsedByRoom = new Map<string, Set<string>>();
 
+function buildAdminSnapshot() {
+  const liveRooms = Array.from(rooms.values()).map((r) => {
+    const gameTitle = dataStore.games.find((g) => g.id === r.gameId)?.title || r.gameId;
+    const host = r.players.find((p) => p.id === r.hostId);
+    return {
+      ...r,
+      gameTitle,
+      hostName: host?.name || 'مجهول',
+      playersCount: r.players.length,
+      messagesCount: r.messages.length,
+    };
+  });
+  const accountsList = Object.values(dataStore.accounts || {})
+    .map((acc) => ({
+      id: acc.id,
+      email: acc.email,
+      displayName: acc.displayName,
+      avatar: acc.avatar || 'char_01',
+      avatarBg: acc.avatarBg,
+      isPlus: Boolean(acc.plus?.isActive && (!acc.plus.expiresAt || acc.plus.expiresAt > Date.now())),
+      isBanned: bannedEmails.has(acc.email),
+      createdAt: acc.createdAt,
+      lastLoginAt: acc.lastLoginAt,
+    }))
+    .sort((a, b) => (b.lastLoginAt || 0) - (a.lastLoginAt || 0));
+
+  return {
+    stats: {
+      liveRoomsCount: liveRooms.length,
+      connectedPlayers: liveRooms.reduce((acc, r) => acc + r.players.length, 0),
+      gamesCount: dataStore.games.length,
+      topicsCount: dataStore.topics.length,
+      questionsCount: dataStore.questions.length,
+      reportsNew: dataStore.reports.filter((r) => r.status !== 'resolved').length,
+      reportsTotal: dataStore.reports.length,
+      accountsCount: accountsList.length,
+      cheatCodesCount: (dataStore.cheatCodes || []).length,
+      bannedCount: bannedEmails.size + bannedPlayerIds.size,
+      globalMaintenance: globalMaintenanceMode,
+      onlineSockets: clients.size,
+    },
+    rooms: liveRooms,
+    reports: dataStore.reports.slice(0, 200),
+    accounts: accountsList,
+    cheats: (dataStore.cheatCodes || []).slice(0, 200),
+    games: dataStore.games,
+    bannedEmails: Array.from(bannedEmails),
+    bannedPlayerIds: Array.from(bannedPlayerIds),
+    auditLog: adminAuditLog.slice(0, 80),
+    updatedAt: Date.now(),
+  };
+}
+
+function scheduleAdminBroadcast(reason = 'update') {
+  if (adminSubscribers.size === 0) return;
+  if (adminBroadcastTimer) return;
+  adminBroadcastTimer = setTimeout(() => {
+    adminBroadcastTimer = null;
+    if (adminSubscribers.size === 0) return;
+    const payload = JSON.stringify({
+      type: 'admin_snapshot',
+      reason,
+      snapshot: buildAdminSnapshot(),
+    });
+    adminSubscribers.forEach((ws) => {
+      if (ws.readyState === WebSocket.OPEN) {
+        ws.send(payload);
+      } else {
+        adminSubscribers.delete(ws);
+      }
+    });
+  }, 80);
+}
+
+function pushAdminEffectToRoom(roomCode: string, effect: string, opts?: { targetPlayerId?: string | null; text?: string; durationMs?: number }) {
+  const room = rooms.get(roomCode);
+  if (!room) return;
+  const entry = {
+    id: `eff_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    effect,
+    targetPlayerId: opts?.targetPlayerId || null,
+    text: opts?.text || undefined,
+    expiresAt: Date.now() + (opts?.durationMs || 6500),
+  };
+  if (effect === 'clear_effects') {
+    room.adminEffects = [];
+  } else {
+    const active = (room.adminEffects || []).filter((e) => e.expiresAt > Date.now()).slice(-6);
+    room.adminEffects = [...active, entry];
+  }
+  rooms.set(roomCode, room);
+  const payload = JSON.stringify({ type: 'admin_effect', roomCode, effect: entry });
+  clients.forEach((meta) => {
+    if (
+      meta.roomCode === roomCode &&
+      meta.ws.readyState === WebSocket.OPEN &&
+      (!entry.targetPlayerId || meta.playerId === entry.targetPlayerId)
+    ) {
+      meta.ws.send(payload);
+    }
+  });
+  broadcastRoom(roomCode);
+}
+
+const TROLL_ARABIC_NAMES = [
+  'بطاطس مقلي', 'سمبوسة جبن', 'فلافل حارة', 'كبسة بدون لحم', 'ملعقة ضايعة',
+  'كاسة شاي', 'دلة قهوة', 'شاورما صاج', 'زبادي منتهي', 'نعال الحوش',
+  'مكيف خربان', 'ريموت ضايع', 'كرتون بيض', 'ثلاجة فاضية', 'مقلاة تيفال',
+  'بقلاوة يابسة', 'تمرة سكري', 'فطيرة لوزين', 'زبيدة', 'عمو صابر',
+];
+
+function executeSuperAdminAction(payload: Record<string, unknown>): { ok: boolean; message: string; snapshot?: ReturnType<typeof buildAdminSnapshot> } {
+  const action = String(payload.action || '');
+  const roomCode = String(payload.roomCode || '').trim().toUpperCase();
+  const targetId = String(payload.targetPlayerId || '');
+  const text = sanitizeText(String(payload.text || ''), 280);
+  const valueNum = Number(payload.value ?? 0);
+  const room = roomCode ? rooms.get(roomCode) : undefined;
+
+  const ensureOriginalNames = (r: RoomState) => {
+    if (!savedRoomNames.has(r.code)) {
+      const m = new Map<string, string>();
+      r.players.forEach((p) => m.set(p.id, p.name));
+      savedRoomNames.set(r.code, m);
+    }
+  };
+
+  try {
+    // 1. Account & System actions (no room needed)
+    if (action === 'account_delete') {
+      const email = normalizeEmail(payload.email);
+      const accounts = (dataStore.accounts = dataStore.accounts || {});
+      if (!email || !accounts[email]) return { ok: false, message: 'الحساب غير موجود.' };
+      const accName = accounts[email].displayName;
+      delete accounts[email];
+      for (const [tok, em] of accountTokens.entries()) {
+        if (em === email) accountTokens.delete(tok);
+      }
+      persistStore(dataStore);
+      pushAdminAudit(`تم حذف الحساب نهائياً: ${accName} (${email})`, 'account');
+      scheduleAdminBroadcast('account_deleted');
+      return { ok: true, message: `تم حذف الحساب ${email} نهائياً.`, snapshot: buildAdminSnapshot() };
+    }
+    if (action === 'account_toggle_plus') {
+      const email = normalizeEmail(payload.email);
+      const acc = (dataStore.accounts || {})[email];
+      if (!acc) return { ok: false, message: 'الحساب غير موجود.' };
+      const active = Boolean(acc.plus?.isActive && (!acc.plus.expiresAt || acc.plus.expiresAt > Date.now()));
+      const defaultGlow: PlusGlowConfig = acc.plus?.glow || {
+        enabled: true,
+        color: '#F5C451',
+        style: 'royal_gold',
+        intensity: 'bright',
+      };
+      acc.plus = active
+        ? { ...(acc.plus || { isActive: false, glow: defaultGlow }), isActive: false, glow: defaultGlow }
+        : {
+            isActive: true,
+            activatedVia: 'admin',
+            planLabel: 'منحة الأدمن (سنة)',
+            startedAt: Date.now(),
+            expiresAt: Date.now() + 365 * 86400_000,
+            glow: defaultGlow,
+          };
+      persistStore(dataStore);
+      pushAdminAudit(`${active ? 'تم سحب' : 'تم منح'} بلس للحساب ${email}`, 'account');
+      scheduleAdminBroadcast('account_updated');
+      return { ok: true, message: active ? 'تم سحب بلس.' : 'تم منح بلس لمدة سنة.', snapshot: buildAdminSnapshot() };
+    }
+    if (action === 'account_rename') {
+      const email = normalizeEmail(payload.email);
+      const acc = (dataStore.accounts || {})[email];
+      if (!acc || !text) return { ok: false, message: 'الحساب أو الاسم غير صالح.' };
+      acc.displayName = text.slice(0, 30);
+      persistStore(dataStore);
+      pushAdminAudit(`تم تغيير اسم حساب ${email} إلى ${acc.displayName}`, 'account');
+      scheduleAdminBroadcast('account_updated');
+      return { ok: true, message: `تم تغيير الاسم إلى ${acc.displayName}.`, snapshot: buildAdminSnapshot() };
+    }
+    if (action === 'account_ban') {
+      const email = normalizeEmail(payload.email);
+      if (!email) return { ok: false, message: 'البريد غير صالح.' };
+      if (bannedEmails.has(email)) {
+        bannedEmails.delete(email);
+        pushAdminAudit(`تم فك الحظر عن ${email}`, 'account');
+        scheduleAdminBroadcast('account_unbanned');
+        return { ok: true, message: `تم فك الحظر عن ${email}.`, snapshot: buildAdminSnapshot() };
+      }
+      bannedEmails.add(email);
+      for (const [tok, em] of accountTokens.entries()) {
+        if (em === email) accountTokens.delete(tok);
+      }
+      pushAdminAudit(`تم حظر الحساب ${email}`, 'danger');
+      scheduleAdminBroadcast('account_banned');
+      return { ok: true, message: `تم حظر ${email}.`, snapshot: buildAdminSnapshot() };
+    }
+    if (action === 'account_unban_all' || action === 'accounts_clear_all_bans') {
+      bannedEmails.clear();
+      bannedPlayerIds.clear();
+      pushAdminAudit('تم إلغاء جميع الحظر (الحسابات واللاعبين).', 'account');
+      scheduleAdminBroadcast('bans_cleared');
+      return { ok: true, message: 'تم إلغاء كل الحظر بنجاح.', snapshot: buildAdminSnapshot() };
+    }
+    if (action === 'accounts_delete_inactive') {
+      const accounts = (dataStore.accounts = dataStore.accounts || {});
+      const cutoff = Date.now() - 30 * 86400_000;
+      let removed = 0;
+      for (const [em, acc] of Object.entries(accounts)) {
+        if ((acc.lastLoginAt || acc.createdAt || 0) < cutoff) {
+          delete accounts[em];
+          removed += 1;
+        }
+      }
+      persistStore(dataStore);
+      pushAdminAudit(`تم حذف ${removed} حساب غير نشط.`, 'account');
+      scheduleAdminBroadcast('accounts_pruned');
+      return { ok: true, message: `تم حذف ${removed} حساب غير نشط.`, snapshot: buildAdminSnapshot() };
+    }
+    if (action === 'system_maintenance_toggle') {
+      globalMaintenanceMode = !globalMaintenanceMode;
+      pushAdminAudit(globalMaintenanceMode ? 'تم تفعيل وضع الصيانة الشاملة.' : 'تم إيقاف وضع الصيانة الشاملة.', 'system');
+      scheduleAdminBroadcast('maintenance_toggle');
+      return { ok: true, message: globalMaintenanceMode ? 'الصيانة الشاملة مفعّلة.' : 'المنصة متاحة للجميع.', snapshot: buildAdminSnapshot() };
+    }
+    if (action === 'games_maintenance_all') {
+      dataStore.games = dataStore.games.map((g) => ({ ...g, underMaintenance: true, isActive: false }));
+      persistStore(dataStore);
+      broadcastCatalogUpdate();
+      pushAdminAudit('تم وضع جميع الألعاب تحت الصيانة.', 'system');
+      scheduleAdminBroadcast('games_updated');
+      return { ok: true, message: 'تم وضع كل الألعاب تحت الصيانة.', snapshot: buildAdminSnapshot() };
+    }
+    if (action === 'games_activate_all') {
+      dataStore.games = dataStore.games.map((g) => ({ ...g, underMaintenance: false, isActive: true }));
+      persistStore(dataStore);
+      broadcastCatalogUpdate();
+      pushAdminAudit('تم تفعيل جميع الألعاب للجميع.', 'system');
+      scheduleAdminBroadcast('games_updated');
+      return { ok: true, message: 'تم تفعيل كل الألعاب.', snapshot: buildAdminSnapshot() };
+    }
+    if (action === 'reports_resolve_all') {
+      dataStore.reports = dataStore.reports.map((r) => {
+        const next = { ...r, status: 'resolved' as const };
+        if (r.status !== 'resolved') notifyReportResolved(next);
+        return next;
+      });
+      persistStore(dataStore);
+      pushAdminAudit('تم إغلاق جميع البلاغات وإرسال إشعارات لأصحابها.', 'report');
+      scheduleAdminBroadcast('reports_updated');
+      return { ok: true, message: 'تم إغلاق جميع البلاغات وإرسال الإشعارات.', snapshot: buildAdminSnapshot() };
+    }
+    if (action === 'reports_delete_resolved') {
+      dataStore.reports = dataStore.reports.filter((r) => r.status !== 'resolved');
+      persistStore(dataStore);
+      pushAdminAudit('تم حذف البلاغات المغلقة.', 'report');
+      scheduleAdminBroadcast('reports_updated');
+      return { ok: true, message: 'تم حذف البلاغات المغلقة.', snapshot: buildAdminSnapshot() };
+    }
+    if (action === 'reports_wipe_all') {
+      dataStore.reports = [];
+      persistStore(dataStore);
+      pushAdminAudit('تم مسح جميع البلاغات.', 'danger');
+      scheduleAdminBroadcast('reports_updated');
+      return { ok: true, message: 'تم مسح جميع البلاغات.', snapshot: buildAdminSnapshot() };
+    }
+    if (action === 'cheats_create_random') {
+      const code = `JMR${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+      const list = (dataStore.cheatCodes = dataStore.cheatCodes || []);
+      list.unshift({
+        id: `cht_${Date.now()}`,
+        code,
+        effectId: Math.floor(Math.random() * 5) + 1,
+        effectTitle: text || 'كود أدمن عشوائي خاص',
+        enabled: true,
+        usageCount: 0,
+        createdAt: new Date().toISOString(),
+      });
+      persistStore(dataStore);
+      pushAdminAudit(`تم إنشاء كود سري عشوائي: ${code}`, 'cheat');
+      scheduleAdminBroadcast('cheats_updated');
+      return { ok: true, message: `تم إنشاء الكود: ${code}`, snapshot: buildAdminSnapshot() };
+    }
+    if (action === 'cheats_disable_all') {
+      dataStore.cheatCodes = (dataStore.cheatCodes || []).map((c) => ({ ...c, enabled: false }));
+      persistStore(dataStore);
+      pushAdminAudit('تم تعطيل جميع الأكواد المخصصة.', 'cheat');
+      scheduleAdminBroadcast('cheats_updated');
+      return { ok: true, message: 'تم تعطيل كل الأكواد المخصصة.', snapshot: buildAdminSnapshot() };
+    }
+    if (action === 'rooms_flush_empty') {
+      let flushed = 0;
+      for (const [c, r] of rooms.entries()) {
+        if (r.players.length === 0 || !r.players.some((p) => p.connected)) {
+          rooms.delete(c);
+          flushed += 1;
+        }
+      }
+      pushAdminAudit(`تم تنظيف ${flushed} غرفة فارغة/منقطعة.`, 'room');
+      scheduleAdminBroadcast('rooms_flushed');
+      return { ok: true, message: `تم تنظيف ${flushed} غرفة.`, snapshot: buildAdminSnapshot() };
+    }
+    if (action === 'rooms_destroy_all') {
+      const count = rooms.size;
+      rooms.forEach((_r, c) => {
+        clients.forEach((m) => {
+          if (m.roomCode === c) {
+            sendWs(m.ws, { type: 'kicked' });
+            m.roomCode = null;
+          }
+        });
+      });
+      rooms.clear();
+      pushAdminAudit(`تم تدمير وإغلاق جميع الغرف (${count}).`, 'danger');
+      scheduleAdminBroadcast('rooms_destroyed');
+      return { ok: true, message: `تم إغلاق ${count} غرفة.`, snapshot: buildAdminSnapshot() };
+    }
+    if (action === 'rooms_announce_all') {
+      const msg = text || 'رسالة من الأدمن لجميع الغرف!';
+      rooms.forEach((r, c) => {
+        r.messages = appendSystemChat(r, `[الأدمن] ${msg}`);
+        pushAdminEffectToRoom(c, 'warning_popup', { text: msg, durationMs: 5500 });
+      });
+      pushAdminAudit(`تعميم عام لجميع الغرف: ${msg}`, 'broadcast');
+      scheduleAdminBroadcast('broadcast_all');
+      return { ok: true, message: 'تم إرسال التعميم لجميع الغرف.', snapshot: buildAdminSnapshot() };
+    }
+    if (action === 'audit_clear') {
+      adminAuditLog = [];
+      scheduleAdminBroadcast('audit_cleared');
+      return { ok: true, message: 'تم مسح سجل الأحداث.', snapshot: buildAdminSnapshot() };
+    }
+    if (action === 'account_kick_rooms') {
+      const email = normalizeEmail(payload.email);
+      const acc = (dataStore.accounts || {})[email];
+      if (!acc) return { ok: false, message: 'الحساب غير موجود.' };
+      let kicked = 0;
+      rooms.forEach((r, c) => {
+        const match = r.players.find((p) => p.name === acc.displayName);
+        if (match) {
+          removePlayerFromRoom(c, match.id, `تم إخراج ${match.name} بأمر الأدمن.`);
+          kicked += 1;
+        }
+      });
+      scheduleAdminBroadcast('account_kicked');
+      return { ok: true, message: `تم إخراج الحساب من ${kicked} غرفة.`, snapshot: buildAdminSnapshot() };
+    }
+    if (action === 'unban_all') {
+      bannedEmails.clear();
+      bannedPlayerIds.clear();
+      pushAdminAudit('تم إلغاء الحظر عن الجميع.', 'account');
+      scheduleAdminBroadcast('bans_cleared');
+      return { ok: true, message: 'تم فك الحظر عن الجميع.', snapshot: buildAdminSnapshot() };
+    }
+
+    // 2. Room-targeted super actions
+    if (!room) return { ok: false, message: 'اختر غرفة نشطة أولاً لتنفيذ هذه الميزة!' };
+
+    // Live Troll / Prank Visual Effects
+    const prankEffects = new Set([
+      'shake', 'flip', 'invert', 'blur', 'glitch', 'rainbow', 'blackout',
+      'warning_popup', 'fake_disconnect', 'confetti_bomb', 'fake_lose',
+      'matrix_rain', 'tiny_font', 'huge_font', 'spin_360', 'strobe',
+      'siren', 'laugh_sfx', 'fake_loading', 'clear_effects',
+    ]);
+    if (prankEffects.has(action)) {
+      pushAdminEffectToRoom(room.code, action, {
+        targetPlayerId: targetId || null,
+        text: text || undefined,
+        durationMs: action === 'blackout' ? 5000 : action === 'warning_popup' || action === 'fake_disconnect' ? 6000 : 7500,
+      });
+      pushAdminAudit(`تم تفعيل تأثير [${action}] داخل غرفة ${room.code}${targetId ? ' (لاعب محدد)' : ''}`, 'prank');
+      scheduleAdminBroadcast('effect_sent');
+      return { ok: true, message: `تم تطبيق التأثير (${action}) مباشرة داخل الغرفة!`, snapshot: buildAdminSnapshot() };
+    }
+
+    switch (action) {
+      case 'room_lock':
+        room.isLocked = true;
+        room.messages = appendSystemChat(room, 'الأدمن أغلق الغرفة — لا يمكن انضمام لاعبين جدد.');
+        break;
+      case 'room_unlock':
+        room.isLocked = false;
+        room.messages = appendSystemChat(room, 'الأدمن فتح الغرفة مجدداً للانضمام.');
+        break;
+      case 'room_freeze':
+        room.frozen = true;
+        room.messages = appendSystemChat(room, 'الأدمن جمّد الغرفة مؤقتاً!');
+        pushAdminEffectToRoom(room.code, 'warning_popup', { text: 'تم تجميد الغرفة بواسطة الأدمن!', durationMs: 4000 });
+        break;
+      case 'room_unfreeze':
+        room.frozen = false;
+        room.messages = appendSystemChat(room, 'الأدمن فك تجميد الغرفة.');
+        break;
+      case 'room_mute_chat':
+      case 'mute_all':
+        room.chatMuted = true;
+        room.messages = appendSystemChat(room, 'الأدمن كتم الدردشة في الغرفة.');
+        break;
+      case 'room_unmute_chat':
+      case 'unmute_all':
+        room.chatMuted = false;
+        room.mutedPlayerIds = [];
+        room.messages = appendSystemChat(room, 'الأدمن فتح الدردشة للجميع.');
+        break;
+      case 'room_slow_mode':
+        room.slowModeSec = room.slowModeSec ? 0 : 10;
+        room.messages = appendSystemChat(room, room.slowModeSec ? 'تم تفعيل الوضع البطيء للشات (10 ثوانٍ).' : 'تم إيقاف الوضع البطيء.');
+        break;
+      case 'room_wipe_chat':
+        room.messages = appendSystemChat({ ...room, messages: [] }, 'الأدمن مسح سجل الدردشة بالكامل.');
+        break;
+      case 'room_pin_banner':
+        room.pinnedBanner = text || 'رسالة مثبتة من الأدمن — انتبهوا!';
+        break;
+      case 'room_clear_banner':
+        room.pinnedBanner = null;
+        break;
+      case 'room_announce_enter':
+        room.messages = appendSystemChat(room, text || 'دخل الأدمن إلى الغرفة الآن! استعدوا...');
+        pushAdminEffectToRoom(room.code, 'warning_popup', { text: text || 'دخل الأدمن إلى الغرفة الآن!', durationMs: 6000 });
+        break;
+      case 'room_announce':
+      case 'room_say_as_system':
+        room.messages = appendSystemChat(room, `[الأدمن] ${text || 'تنبيه من الإدارة!'}`);
+        break;
+      case 'room_say_as_player': {
+        const fakeP = room.players.find((p) => p.id === targetId) || room.players[0];
+        if (fakeP) {
+          room.messages = [
+            ...room.messages,
+            {
+              id: `msg_adm_${Date.now()}`,
+              senderId: fakeP.id,
+              senderName: fakeP.name,
+              senderAvatar: fakeP.avatar,
+              senderAvatarBg: fakeP.avatarBg,
+              text: text || 'هلا والله!',
+              timestamp: Date.now(),
+            },
+          ].slice(-80);
+        }
+        break;
+      }
+      case 'room_spam_system': {
+        for (let i = 1; i <= 5; i += 1) {
+          room.messages = appendSystemChat(room, `[إنذار #${i}] ${text || 'الأدمن يراقبكم الآن!'}`);
+        }
+        break;
+      }
+      case 'room_countdown':
+        room.messages = appendSystemChat(room, '3... 2... 1... مفاجأة الأدمن!');
+        pushAdminEffectToRoom(room.code, 'shake', { durationMs: 2500 });
+        pushAdminEffectToRoom(room.code, 'confetti_bomb', { durationMs: 4000 });
+        break;
+      case 'room_force_lobby':
+        room.status = 'lobby';
+        room.brokenTv = undefined;
+        room.ismHayawan = undefined;
+        room.barrah = undefined;
+        room.mafia = undefined;
+        room.detective = undefined;
+        room.messages = appendSystemChat(room, 'الأدمن أعاد الغرفة إلى الردهة.');
+        break;
+      case 'room_force_start':
+        if (room.status === 'lobby') {
+          const started = applyRoomActionOnServer(room, room.hostId, { type: 'start_game' });
+          rooms.set(room.code, { ...started.room, messages: appendSystemChat(started.room, 'الأدمن بدأ المباراة إجبارياً!') });
+          broadcastRoom(room.code);
+          scheduleAdminBroadcast('room_started');
+          return { ok: true, message: 'تم بدء المباراة إجبارياً!', snapshot: buildAdminSnapshot() };
+        }
+        break;
+      case 'room_switch_game': {
+        const gid = String(payload.gameId || 'barrah_salfa');
+        const gObj = dataStore.games.find((g) => g.id === gid);
+        room.gameId = gid;
+        room.status = 'lobby';
+        room.brokenTv = undefined;
+        room.ismHayawan = undefined;
+        room.barrah = undefined;
+        room.mafia = undefined;
+        room.detective = undefined;
+        room.messages = appendSystemChat(room, `الأدمن غيّر اللعبة إلى: ${gObj?.title || gid}`);
+        break;
+      }
+      case 'room_destroy':
+        clients.forEach((m) => {
+          if (m.roomCode === room.code) {
+            sendWs(m.ws, { type: 'kicked' });
+            m.roomCode = null;
+          }
+        });
+        rooms.delete(room.code);
+        roomLastActivity.delete(room.code);
+        pushAdminAudit(`تم إغلاق وتدمير الغرفة ${room.code}`, 'danger');
+        scheduleAdminBroadcast('room_destroyed');
+        return { ok: true, message: `تم إغلاق الغرفة ${room.code} وطرد الجميع.`, snapshot: buildAdminSnapshot() };
+
+      // Names & Identity Trolling
+      case 'names_scramble_all':
+        ensureOriginalNames(room);
+        room.players = room.players.map((p) => ({
+          ...p,
+          name: p.name.split('').sort(() => Math.random() - 0.5).join(''),
+        }));
+        room.messages = appendSystemChat(room, 'تم تشويش أسماء الجميع بواسطة الأدمن!');
+        break;
+      case 'names_reverse_all':
+        ensureOriginalNames(room);
+        room.players = room.players.map((p) => ({ ...p, name: p.name.split('').reverse().join('') }));
+        room.messages = appendSystemChat(room, 'تم عكس أسماء كل اللاعبين!');
+        break;
+      case 'names_glitch_all':
+        ensureOriginalNames(room);
+        room.players = room.players.map((p) => ({ ...p, name: `▓${p.name.slice(0, 12)}░#` }));
+        break;
+      case 'names_troll_all':
+        ensureOriginalNames(room);
+        room.players = room.players.map((p, idx) => ({
+          ...p,
+          name: TROLL_ARABIC_NAMES[idx % TROLL_ARABIC_NAMES.length],
+        }));
+        room.messages = appendSystemChat(room, 'الأدمن غيّر أسماءكم جميعاً!');
+        break;
+      case 'names_prefix_watched':
+        ensureOriginalNames(room);
+        room.players = room.players.map((p) => ({
+          ...p,
+          name: p.name.startsWith('[مراقَب]') ? p.name : `[مراقَب] ${p.name}`.slice(0, 28),
+        }));
+        break;
+      case 'names_suffix_crown':
+        ensureOriginalNames(room);
+        room.players = room.players.map((p) => ({ ...p, name: `${p.name.replace(/ 👑$/, '')} 👑` }));
+        break;
+      case 'names_wipe_unknown':
+        ensureOriginalNames(room);
+        room.players = room.players.map((p) => ({ ...p, name: '???' }));
+        break;
+      case 'names_number_all':
+        ensureOriginalNames(room);
+        room.players = room.players.map((p, i) => ({ ...p, name: `مشتبه #${i + 1}` }));
+        break;
+      case 'names_all_admin':
+        ensureOriginalNames(room);
+        room.players = room.players.map((p) => ({ ...p, name: 'الأدمن الحقيقي' }));
+        break;
+      case 'names_emoji_bomb':
+        ensureOriginalNames(room);
+        room.players = room.players.map((p) => ({ ...p, name: `🔥${p.name.slice(0, 14)}⚡` }));
+        break;
+      case 'names_swap_random': {
+        ensureOriginalNames(room);
+        const names = room.players.map((p) => p.name).sort(() => Math.random() - 0.5);
+        room.players = room.players.map((p, i) => ({ ...p, name: names[i] }));
+        room.messages = appendSystemChat(room, 'تم تبديل الأسماء عشوائياً بينكم!');
+        break;
+      }
+      case 'player_rename':
+        ensureOriginalNames(room);
+        if (targetId && text) {
+          room.players = room.players.map((p) => (p.id === targetId ? { ...p, name: text.slice(0, 28) } : p));
+        }
+        break;
+      case 'player_corrupt_name':
+        ensureOriginalNames(room);
+        if (targetId) {
+          const troll = TROLL_ARABIC_NAMES[Math.floor(Math.random() * TROLL_ARABIC_NAMES.length)];
+          room.players = room.players.map((p) => (p.id === targetId ? { ...p, name: troll } : p));
+        }
+        break;
+      case 'names_restore_all': {
+        const orig = savedRoomNames.get(room.code);
+        if (orig) {
+          room.players = room.players.map((p) => ({ ...p, name: orig.get(p.id) || p.name }));
+          room.messages = appendSystemChat(room, 'تمت استعادة الأسماء الأصلية.');
+        }
+        break;
+      }
+      case 'avatars_randomize':
+        room.players = room.players.map((p) => ({
+          ...p,
+          avatar: `char_${String((Math.floor(Math.random() * 12) + 1)).padStart(2, '0')}`,
+        }));
+        break;
+      case 'avatars_unify':
+        room.players = room.players.map((p) => ({ ...p, avatar: 'char_01' }));
+        break;
+
+      // Score manipulation
+      case 'scores_add_all':
+        room.players = room.players.map((p) => ({ ...p, score: p.score + (valueNum || 100) }));
+        room.messages = appendSystemChat(room, `الأدمن عدّل نقاط الجميع بمقدار (${valueNum || 100})!`);
+        break;
+      case 'scores_double_all':
+        room.players = room.players.map((p) => ({ ...p, score: p.score * 2 }));
+        room.messages = appendSystemChat(room, 'الأدمن دبّل نقاط الجميع ×2!');
+        break;
+      case 'scores_halve_all':
+        room.players = room.players.map((p) => ({ ...p, score: Math.floor(p.score / 2) }));
+        break;
+      case 'scores_zero_all':
+        room.players = room.players.map((p) => ({ ...p, score: 0 }));
+        room.messages = appendSystemChat(room, 'الأدمن صفّر نقاط الجميع!');
+        break;
+      case 'scores_reverse_all':
+        room.players = room.players.map((p) => ({ ...p, score: -p.score }));
+        break;
+      case 'scores_randomize':
+        room.players = room.players.map((p) => ({ ...p, score: Math.floor(Math.random() * 900) - 100 }));
+        room.messages = appendSystemChat(room, 'الأدمن بعثر نقاطكم عشوائياً!');
+        break;
+      case 'scores_swap_leader_last': {
+        if (room.players.length >= 2) {
+          const sorted = [...room.players].sort((a, b) => b.score - a.score);
+          const leader = sorted[0];
+          const last = sorted[sorted.length - 1];
+          room.players = room.players.map((p) =>
+            p.id === leader.id ? { ...p, score: last.score } : p.id === last.id ? { ...p, score: leader.score } : p
+          );
+          room.messages = appendSystemChat(room, `تم تبديل نقاط المتصدر (${leader.name}) مع الأخير (${last.name})!`);
+        }
+        break;
+      }
+      case 'scores_crown_random': {
+        const lucky = room.players[Math.floor(Math.random() * room.players.length)];
+        if (lucky) {
+          room.players = room.players.map((p) => (p.id === lucky.id ? { ...p, score: Math.max(...room.players.map((x) => x.score)) + 500 } : p));
+          room.messages = appendSystemChat(room, `الأدمن توّج ${lucky.name} في الصدارة (+500)!`);
+        }
+        break;
+      }
+      case 'scores_force_tie': {
+        const avg = Math.round(room.players.reduce((a, p) => a + p.score, 0) / Math.max(1, room.players.length));
+        room.players = room.players.map((p) => ({ ...p, score: avg }));
+        break;
+      }
+      case 'scores_drain_leader': {
+        const leader = [...room.players].sort((a, b) => b.score - a.score)[0];
+        if (leader) {
+          room.players = room.players.map((p) => (p.id === leader.id ? { ...p, score: Math.floor(p.score / 2) } : p));
+          room.messages = appendSystemChat(room, `الأدمن خصم نصف نقاط المتصدر (${leader.name})!`);
+        }
+        break;
+      }
+      case 'scores_boost_last': {
+        const sorted = [...room.players].sort((a, b) => b.score - a.score);
+        if (sorted.length >= 2) {
+          const top = sorted[0].score;
+          const last = sorted[sorted.length - 1];
+          room.players = room.players.map((p) => (p.id === last.id ? { ...p, score: top + 50 } : p));
+          room.messages = appendSystemChat(room, `الأدمن رفع ${last.name} للصدارة!`);
+        }
+        break;
+      }
+      case 'player_score_set':
+        if (targetId) {
+          room.players = room.players.map((p) => (p.id === targetId ? { ...p, score: valueNum } : p));
+        }
+        break;
+      case 'player_score_add':
+        if (targetId) {
+          room.players = room.players.map((p) => (p.id === targetId ? { ...p, score: p.score + (valueNum || 100) } : p));
+        }
+        break;
+      case 'scores_snapshot_save': {
+        const m = new Map<string, number>();
+        room.players.forEach((p) => m.set(p.id, p.score));
+        savedRoomScores.set(room.code, m);
+        return { ok: true, message: 'تم حفظ لقطة النقاط الحالية.', snapshot: buildAdminSnapshot() };
+      }
+      case 'scores_snapshot_restore': {
+        const m = savedRoomScores.get(room.code);
+        if (m) {
+          room.players = room.players.map((p) => ({ ...p, score: m.get(p.id) ?? p.score }));
+          room.messages = appendSystemChat(room, 'تمت استعادة النقاط المحفوظة.');
+        }
+        break;
+      }
+
+      // Moderation & Kicks
+      case 'player_kick': {
+        if (!targetId) return { ok: false, message: 'اختر لاعباً للطرد.' };
+        clients.forEach((m) => {
+          if (m.roomCode === room.code && m.playerId === targetId) {
+            sendWs(m.ws, { type: 'kicked' });
+            m.roomCode = null;
+          }
+        });
+        removePlayerFromRoom(room.code, targetId, 'تم طرد اللاعب بواسطة الأدمن.');
+        pushAdminAudit(`تم طرد لاعب من غرفة ${room.code}`, 'kick');
+        scheduleAdminBroadcast('player_kicked');
+        return { ok: true, message: 'تم طرد اللاعب بنجاح.', snapshot: buildAdminSnapshot() };
+      }
+      case 'kick_leader': {
+        const leader = [...room.players].sort((a, b) => b.score - a.score)[0];
+        if (leader) return executeSuperAdminAction({ action: 'player_kick', roomCode: room.code, targetPlayerId: leader.id });
+        break;
+      }
+      case 'kick_last': {
+        const last = [...room.players].sort((a, b) => a.score - b.score)[0];
+        if (last) return executeSuperAdminAction({ action: 'player_kick', roomCode: room.code, targetPlayerId: last.id });
+        break;
+      }
+      case 'kick_random': {
+        const rand = room.players[Math.floor(Math.random() * room.players.length)];
+        if (rand) return executeSuperAdminAction({ action: 'player_kick', roomCode: room.code, targetPlayerId: rand.id });
+        break;
+      }
+      case 'kick_non_hosts':
+        room.players.filter((p) => p.id !== room.hostId).forEach((p) => {
+          clients.forEach((m) => {
+            if (m.roomCode === room.code && m.playerId === p.id) {
+              sendWs(m.ws, { type: 'kicked' });
+              m.roomCode = null;
+            }
+          });
+        });
+        room.players = room.players.filter((p) => p.id === room.hostId);
+        room.messages = appendSystemChat(room, 'الأدمن طرد كل الضيوف وأبقى المضيف فقط.');
+        break;
+      case 'kick_all':
+        return executeSuperAdminAction({ action: 'room_destroy', roomCode: room.code });
+      case 'player_ban':
+        if (targetId) {
+          bannedPlayerIds.add(targetId);
+          return executeSuperAdminAction({ action: 'player_kick', roomCode: room.code, targetPlayerId: targetId });
+        }
+        break;
+      case 'transfer_host':
+        if (targetId && room.players.some((p) => p.id === targetId)) {
+          room.hostId = targetId;
+          room.players = room.players.map((p) => ({ ...p, isHost: p.id === targetId }));
+          const nh = room.players.find((p) => p.id === targetId);
+          room.messages = appendSystemChat(room, `الأدمن نقل القيادة إلى ${nh?.name || 'لاعب'}!`);
+        }
+        break;
+      case 'transfer_host_random': {
+        const rand = room.players[Math.floor(Math.random() * room.players.length)];
+        if (rand) {
+          room.hostId = rand.id;
+          room.players = room.players.map((p) => ({ ...p, isHost: p.id === rand.id }));
+          room.messages = appendSystemChat(room, `الأدمن نقل القيادة عشوائياً إلى ${rand.name}!`);
+        }
+        break;
+      }
+      case 'player_mute':
+        if (targetId) {
+          const s = new Set(room.mutedPlayerIds || []);
+          s.add(targetId);
+          room.mutedPlayerIds = Array.from(s);
+        }
+        break;
+      case 'player_unmute':
+        if (targetId) {
+          room.mutedPlayerIds = (room.mutedPlayerIds || []).filter((id) => id !== targetId);
+        }
+        break;
+      case 'player_freeze':
+        if (targetId) {
+          const s = new Set(room.frozenPlayerIds || []);
+          s.add(targetId);
+          room.frozenPlayerIds = Array.from(s);
+        }
+        break;
+      case 'player_unfreeze':
+        if (targetId) {
+          room.frozenPlayerIds = (room.frozenPlayerIds || []).filter((id) => id !== targetId);
+        }
+        break;
+
+      // Game-Specific Sabotage & Secret Reveal
+      case 'game_reveal_secret_chat':
+        if (room.barrah) {
+          const spy = room.players.find((p) => p.id === room.barrah?.spyId);
+          room.messages = appendSystemChat(room, `الأدمن فضح اللعبة! برا السالفة هو (${spy?.name || '?'}) والسالفة هي: ${room.barrah.secretWord}`);
+        } else if (room.mafia) {
+          const mafiaNames = room.players.filter((p) => room.mafia?.rolesByPlayer[p.id] === 'mafia').map((p) => p.name).join('، ');
+          room.messages = appendSystemChat(room, `الأدمن فضح المافيا: ${mafiaNames || 'لا يوجد'}`);
+        } else if (room.detective) {
+          room.messages = appendSystemChat(room, `الأدمن أرسل تلميحاً خاصاً للقضية!`);
+        } else {
+          room.messages = appendSystemChat(room, 'الأدمن كشف كواليس الغرفة!');
+        }
+        break;
+      case 'barrah_swap_spy':
+        if (room.barrah && room.players.length > 0) {
+          const pick = room.players[Math.floor(Math.random() * room.players.length)];
+          room.barrah.spyId = pick.id;
+          room.messages = appendSystemChat(room, 'الأدمن بدّل اللي برا السالفة سراً!');
+        }
+        break;
+      case 'barrah_force_vote':
+        if (room.barrah) {
+          room.barrah.phase = 'voting_pass';
+          room.messages = appendSystemChat(room, 'الأدمن أجبركم على التصويت الآن!');
+        }
+        break;
+      case 'barrah_skip_round':
+        if (room.barrah) {
+          room.barrah.phase = 'results';
+          room.messages = appendSystemChat(room, 'الأدمن أنهى جولة برا السالفة فوراً!');
+        }
+        break;
+      case 'mafia_reveal_roles_chat':
+        if (room.mafia) {
+          const summary = room.players.map((p) => `${p.name}: ${room.mafia?.rolesByPlayer[p.id] || 'citizen'}`).join(' | ');
+          room.messages = appendSystemChat(room, `الأدمن فضح كل الأدوار: ${summary}`);
+        }
+        break;
+      case 'mafia_force_night':
+        if (room.mafia) {
+          room.mafia.phase = 'night';
+          room.messages = appendSystemChat(room, 'الأدمن أنزل الليل فجأة!');
+        }
+        break;
+      case 'mafia_force_day':
+        if (room.mafia) {
+          room.mafia.phase = 'day_voting';
+          room.messages = appendSystemChat(room, 'الأدمن أشرق النهار وبدأ التصويت!');
+        }
+        break;
+      case 'ism_reroll_letter':
+        if (room.ismHayawan) {
+          const letters = 'أبتثجحخدذرزسشصضطظعغفقكلمنهوي';
+          room.ismHayawan.currentLetter = letters[Math.floor(Math.random() * letters.length)];
+          room.messages = appendSystemChat(room, `الأدمن غيّر الحرف فجأة إلى (${room.ismHayawan.currentLetter})!`);
+        }
+        break;
+      case 'ism_force_stop':
+        if (room.ismHayawan) {
+          room.ismHayawan.phase = 'scoring';
+          room.messages = appendSystemChat(room, 'الأدمن أوقف الجولة إجبارياً!');
+        }
+        break;
+      case 'broken_tv_skip':
+        if (room.brokenTv) {
+          room.brokenTv.phase = 'reveal';
+          room.messages = appendSystemChat(room, 'الأدمن قفز إلى مرحلة الكشف!');
+        }
+        break;
+      case 'broken_tv_clear_draw':
+        if (room.brokenTv) {
+          room.brokenTv.chains = [];
+          room.messages = appendSystemChat(room, 'الأدمن مسح كل الرسمات!');
+        }
+        break;
+      case 'detective_clear_clues':
+        if (room.detective) {
+          room.detective.progressByPlayer = {};
+          room.messages = appendSystemChat(room, 'الأدمن أخفى الأدلة المكتشفة!');
+        }
+        break;
+      case 'detective_reveal_killer':
+        if (room.detective) {
+          room.detective.phase = 'case_closed';
+          room.messages = appendSystemChat(room, 'الأدمن أنهى التحقيق وكشف الحقيقة!');
+        }
+        break;
+      case 'huroof_skip_turn':
+      case 'jamrain_double_points':
+        room.players = room.players.map((p) => ({ ...p, score: action === 'jamrain_double_points' ? p.score * 2 : p.score }));
+        room.messages = appendSystemChat(room, action === 'jamrain_double_points' ? 'الأدمن دبّل نقاط المباراة!' : 'الأدمن تخطّى الدور الحالي!');
+        break;
+      default:
+        return { ok: false, message: `ميزة غير معروفة: ${action}` };
+    }
+
+    rooms.set(room.code, room);
+    broadcastRoom(room.code);
+    pushAdminAudit(`تم تنفيذ [${action}] في غرفة ${room.code}`, 'action');
+    scheduleAdminBroadcast(action);
+    return { ok: true, message: `تم تنفيذ (${action}) بنجاح!`, snapshot: buildAdminSnapshot() };
+  } catch (err) {
+    return { ok: false, message: err instanceof Error ? err.message : 'تعذر تنفيذ الأمر.' };
+  }
+}
+
 function broadcastRoom(roomCode: string) {
   const room = rooms.get(roomCode);
   if (!room) return;
@@ -3512,6 +4829,7 @@ function broadcastRoom(roomCode: string) {
       broadcastTvSession(tv.tvCode);
     }
   });
+  scheduleAdminBroadcast('room_state');
 }
 
 function removePlayerFromRoom(code: string, playerId: string, reasonText?: string) {
@@ -3602,7 +4920,7 @@ function createRoomOnServer(data: Record<string, unknown>, fallbackPlayerId: str
   const plusFrame = data.plusFrame ? sanitizeText(String(data.plusFrame), 24) : undefined;
   const plusAnimation = data.plusAnimation ? sanitizeText(String(data.plusAnimation), 48) : undefined;
 
-  const hostPlayer: Player = {
+  const hostPlayer: Player = decoratePlayerWithLegend({
     id: pid,
     name: playerName,
     avatar,
@@ -3618,7 +4936,16 @@ function createRoomOnServer(data: Record<string, unknown>, fallbackPlayerId: str
     plusTitle,
     plusFrame,
     plusAnimation,
-  };
+  }, data.legendKey);
+
+  if (hostPlayer.legendKey) {
+    legendsEngine.recordRoomCreated(hostPlayer.legendKey, {
+      displayName: playerName,
+      avatar,
+      avatarBg,
+      isPlus,
+    });
+  }
 
   const room: RoomState = {
     code,
@@ -3645,6 +4972,23 @@ function joinRoomOnServer(data: Record<string, unknown>, fallbackPlayerId: strin
   if (!room) {
     return { error: 'رمز الغرفة غير صحيح أو انتهت الجلسة.' };
   }
+  const isAdminBypass = Boolean(data.adminJoin);
+  if (globalMaintenanceMode && !isAdminBypass) {
+    return { error: 'المنصة حالياً في وضع الصيانة الشاملة، يرجى المحاولة لاحقاً.' };
+  }
+  const candidateId =
+    typeof data.existingPlayerId === 'string' && data.existingPlayerId
+      ? data.existingPlayerId
+      : typeof data.playerId === 'string' && data.playerId
+        ? data.playerId
+        : fallbackPlayerId;
+  if (bannedPlayerIds.has(candidateId) && !isAdminBypass) {
+    return { error: 'تم حظرك من الدخول لهذه الغرف.' };
+  }
+  const alreadyIn = room.players.some((p) => p.id === candidateId);
+  if (room.isLocked && !alreadyIn && !isAdminBypass) {
+    return { error: 'هذه الغرفة مقفلة من قبل الأدمن ولا تقبل لاعبين جدد حالياً.' };
+  }
 
   const incomingId =
     typeof data.existingPlayerId === 'string' && data.existingPlayerId
@@ -3668,7 +5012,7 @@ function joinRoomOnServer(data: Record<string, unknown>, fallbackPlayerId: strin
   if (existing) {
     room.players = room.players.map((p) =>
       p.id === incomingId
-        ? {
+        ? decoratePlayerWithLegend({
             ...p,
             connected: true,
             name: incomingName || p.name,
@@ -3679,7 +5023,7 @@ function joinRoomOnServer(data: Record<string, unknown>, fallbackPlayerId: strin
             plusTitle: incomingPlusTitle || p.plusTitle,
             plusFrame: incomingPlusFrame || p.plusFrame,
             plusAnimation: incomingPlusAnimation || p.plusAnimation,
-          }
+          }, data.legendKey || p.legendKey)
         : p
     );
   } else {
@@ -3688,7 +5032,7 @@ function joinRoomOnServer(data: Record<string, unknown>, fallbackPlayerId: strin
     }
     const playerName = incomingName || 'ضيف';
     const avatar = incomingAvatar || 'char_04';
-    room.players.push({
+    room.players.push(decoratePlayerWithLegend({
       id: incomingId,
       name: playerName,
       avatar,
@@ -3703,7 +5047,7 @@ function joinRoomOnServer(data: Record<string, unknown>, fallbackPlayerId: strin
       plusTitle: incomingPlusTitle,
       plusFrame: incomingPlusFrame,
       plusAnimation: incomingPlusAnimation,
-    });
+    }, data.legendKey));
     room.messages = appendSystemChat(room, `انضم ${playerName} إلى الغرفة!`);
   }
   rooms.set(code, room);
@@ -3777,6 +5121,9 @@ function applyRoomActionOnServer(
     }
     case 'chat_message':
     case 'send_chat': {
+      if (room.chatMuted || (room.mutedPlayerIds || []).includes(pid)) {
+        return { room, error: 'الدردشة مكتومة حالياً من قبل الأدمن.' };
+      }
       const sender = room.players.find((p) => p.id === pid);
       const text = sanitizeText(String(data.text || ''), 240);
       if (sender && text) {
@@ -3891,6 +5238,12 @@ function applyRoomActionOnServer(
           room = { ...room, brokenTv: { ...bt, revealChainIndex: bt.revealChainIndex + 1, revealStepIndex: 0 } };
         } else {
           room = { ...room, brokenTv: { ...bt, phase: 'podium' } };
+          legendsEngine.recordRoomMatchResult({
+            room,
+            gameId: 'broken_tv',
+            matchKey: `btv_${room.code}_${room.createdAt}_${bt.totalSteps}`,
+            winnerPlayerIds: pickTopScorerIds(room.players),
+          });
         }
       }
       break;
@@ -4106,8 +5459,15 @@ function applyRoomActionOnServer(
     }
     case 'ism_hayawan_next_round': {
       if (room.ismHayawan && pid === room.hostId) {
-        if (room.ismHayawan.currentRound >= room.ismHayawan.totalRounds) {
+        const totalRounds = room.ismHayawan.totalRounds;
+        if (room.ismHayawan.currentRound >= totalRounds) {
           room = { ...room, ismHayawan: { ...room.ismHayawan, phase: 'game_over' } };
+          legendsEngine.recordRoomMatchResult({
+            room,
+            gameId: 'ism_hayawan',
+            matchKey: `ism_${room.code}_${room.createdAt}_${totalRounds}`,
+            winnerPlayerIds: pickTopScorerIds(room.players),
+          });
         } else {
           room = {
             ...room,
@@ -4206,6 +5566,14 @@ function applyRoomActionOnServer(
                 winner: caught ? null : 'spy',
               },
             };
+            if (!caught && room.barrah) {
+              legendsEngine.recordRoomMatchResult({
+                room,
+                gameId: 'barrah_salfa',
+                matchKey: `brh_${room.code}_${room.createdAt}_${room.barrah.secretWord}`,
+                winnerPlayerIds: [room.barrah.spyId],
+              });
+            }
           }
         }
       }
@@ -4224,6 +5592,19 @@ function applyRoomActionOnServer(
             winner: won ? 'spy' : 'insiders',
           },
         };
+        if (room.barrah) {
+          const spyId = room.barrah.spyId;
+          const winnerIds = won
+            ? [spyId]
+            : room.players.filter((p) => p.id !== spyId).map((p) => p.id);
+          legendsEngine.recordRoomMatchResult({
+            room,
+            gameId: 'barrah_salfa',
+            matchKey: `brh_${room.code}_${room.createdAt}_${room.barrah.secretWord}`,
+            winnerPlayerIds: winnerIds,
+            comebackPlayerIds: won ? [spyId] : [],
+          });
+        }
       }
       break;
     }
@@ -4283,6 +5664,21 @@ function applyRoomActionOnServer(
               winner,
             },
           };
+          if (winner) {
+            const winIds = room.players
+              .filter((p) =>
+                winner === 'mafia'
+                  ? currentMafia.rolesByPlayer[p.id] === 'mafia'
+                  : currentMafia.rolesByPlayer[p.id] !== 'mafia'
+              )
+              .map((p) => p.id);
+            legendsEngine.recordRoomMatchResult({
+              room,
+              gameId: 'mafia_no_hakam',
+              matchKey: `maf_${room.code}_${room.createdAt}_${currentMafia.dayNumber}`,
+              winnerPlayerIds: winIds,
+            });
+          }
         }
       }
       break;
@@ -4326,6 +5722,21 @@ function applyRoomActionOnServer(
               winner,
             },
           };
+          if (winner) {
+            const winIds = room.players
+              .filter((p) =>
+                winner === 'mafia'
+                  ? currentMafia.rolesByPlayer[p.id] === 'mafia'
+                  : currentMafia.rolesByPlayer[p.id] !== 'mafia'
+              )
+              .map((p) => p.id);
+            legendsEngine.recordRoomMatchResult({
+              room,
+              gameId: 'mafia_no_hakam',
+              matchKey: `maf_${room.code}_${room.createdAt}_${currentMafia.dayNumber}`,
+              winnerPlayerIds: winIds,
+            });
+          }
         }
       }
       break;
@@ -4556,7 +5967,7 @@ function closeDetectiveRoomOnServer(room: RoomState): RoomState {
     });
   }
 
-  return {
+  const closedRoom: RoomState = {
     ...room,
     players: room.players.map((p) => ({
       ...p,
@@ -4571,6 +5982,14 @@ function closeDetectiveRoomOnServer(room: RoomState): RoomState {
     },
     messages: appendSystemChat(room, 'تم إغلاق القضية وكشف الحقيقة لجميع المحققين!'),
   };
+  const winnerIds = resultsByPlayer.filter((r) => r.isCorrect).map((r) => r.playerId);
+  legendsEngine.recordRoomMatchResult({
+    room: closedRoom,
+    gameId: 'smart_detective',
+    matchKey: `det_${room.code}_${room.createdAt}_${caseId}`,
+    winnerPlayerIds: winnerIds.length > 0 ? winnerIds : pickTopScorerIds(closedRoom.players),
+  });
+  return closedRoom;
 }
 
 // REST Room Endpoints (guaranteed reliable fallback & instant state sync)
@@ -4696,9 +6115,11 @@ wss.on('close', () => {
   clearInterval(barrahVoteSweep);
 });
 
-wss.on('connection', (ws) => {
+wss.on('connection', (ws, req) => {
   const initialId = `p_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-  clients.set(ws, { ws, playerId: initialId, roomCode: null });
+  const isDevAdminHost = isUpgradeFromDevAdminHost(req);
+  clients.set(ws, { ws, playerId: initialId, roomCode: null, isDevAdminHost, isAdminSubscriber: false });
+  scheduleAdminBroadcast('socket_connect');
 
   ws.on('message', async (raw) => {
     let data: Record<string, unknown>;
@@ -4727,6 +6148,18 @@ wss.on('connection', (ws) => {
       meta.username = normalizeUsername(data.username);
     }
 
+    if (data.legendKey && typeof data.legendKey === 'string') {
+      const lk = sanitizeLegendKey(data.legendKey);
+      if (lk) meta.legendKey = lk;
+    }
+
+    if (type === 'bind_legend') {
+      const lk = sanitizeLegendKey(data.legendKey);
+      if (lk) meta.legendKey = lk;
+      sendWs(ws, { type: 'bound_legend', legendKey: meta.legendKey || null });
+      return;
+    }
+
     if (type === 'bind_user') {
       const uname = normalizeUsername(data.username);
       if (uname) {
@@ -4738,6 +6171,62 @@ wss.on('connection', (ws) => {
         }
       }
       sendWs(ws, { type: 'bound_user', username: meta.username || null });
+      return;
+    }
+
+    // Real-time Admin Panel Subscription (STRICTLY Dev Host + Valid Token)
+    if (type === 'admin_subscribe') {
+      const tok = typeof data.token === 'string' ? data.token : '';
+      if (!meta.isDevAdminHost || !isValidAdminToken(tok)) {
+        sendWs(ws, { type: 'admin_auth_error', message: 'غير مصرح.' });
+        return;
+      }
+      meta.isAdminSubscriber = true;
+      adminSubscribers.add(ws);
+      sendWs(ws, { type: 'admin_snapshot', reason: 'initial', snapshot: buildAdminSnapshot() });
+      return;
+    }
+
+    if (type === 'admin_unsubscribe') {
+      meta.isAdminSubscriber = false;
+      adminSubscribers.delete(ws);
+      return;
+    }
+
+    if (type === 'admin_action') {
+      const tok = typeof data.token === 'string' ? data.token : '';
+      if (!meta.isDevAdminHost || !isValidAdminToken(tok)) {
+        sendWs(ws, { type: 'admin_auth_error', message: 'غير مصرح.' });
+        return;
+      }
+      const res = executeSuperAdminAction((data.payload || data) as Record<string, unknown>);
+      sendWs(ws, { type: 'admin_action_result', ...res });
+      return;
+    }
+
+    // Room-only Friend Request Relay (NO usernames needed!)
+    if (type === 'room_friend_request' || type === 'room_friend_response') {
+      const rCode = meta.roomCode || String(data.roomCode || '').trim().toUpperCase();
+      const targetPlayerId = String(data.targetPlayerId || '');
+      if (!rCode || !targetPlayerId) return;
+      const rm = rooms.get(rCode);
+      if (!rm) return;
+      const sender = rm.players.find((p) => p.id === meta.playerId);
+      const payloadOut = {
+        type,
+        roomCode: rCode,
+        fromPlayerId: meta.playerId,
+        fromDisplayName: sender?.name || String(data.fromDisplayName || 'لاعب'),
+        fromAvatar: sender?.avatar || String(data.fromAvatar || 'char_01'),
+        fromAvatarBg: sender?.avatarBg || (typeof data.fromAvatarBg === 'string' ? data.fromAvatarBg : undefined),
+        accepted: Boolean(data.accepted),
+        timestamp: Date.now(),
+      };
+      clients.forEach((other) => {
+        if (other.roomCode === rCode && other.playerId === targetPlayerId && other.ws.readyState === WebSocket.OPEN) {
+          sendWs(other.ws, payloadOut);
+        }
+      });
       return;
     }
 
@@ -4781,7 +6270,7 @@ wss.on('connection', (ws) => {
       } else if (action === 'notifications_read') {
         result = markNotificationsReadOnServer(payload);
       } else if (action === 'cheats_redeem') {
-        result = redeemCheatOnServer(payload);
+        result = redeemCheatOnServer(payload, Boolean(meta.isDevAdminHost));
       } else if (action === 'catalog_get') {
         result = { status: 200, json: getCatalogPayload() };
       } else if (action === 'jamrain_data') {
@@ -4831,6 +6320,145 @@ wss.on('connection', (ws) => {
         result = pairTvSessionOnServer(authAcc, payload);
       } else if (action === 'tv_cast') {
         result = castTvSessionOnServer(payload);
+      } else if (action === 'legends_leaderboard') {
+        const rawCat = String(payload.category || 'overall') as LeaderboardCategory;
+        result = { status: 200, json: legendsEngine.buildLeaderboard(rawCat, Number(payload.limit) || 50) as unknown as Record<string, unknown> };
+      } else if (action === 'legends_catalog') {
+        const key = sanitizeLegendKey(payload.legendKey);
+        result = { status: 200, json: legendsEngine.buildCatalogResponse(key || undefined) as unknown as Record<string, unknown> };
+      } else if (action === 'legends_me') {
+        const key = authAcc
+          ? legendsEngine.registerIdentity({
+              legendKey: payload.legendKey,
+              displayName: authAcc.displayName,
+              avatar: authAcc.avatar,
+              avatarBg: authAcc.avatarBg,
+              isPlus: Boolean(authAcc.plus?.isActive),
+              accountEmail: authAcc.email,
+            }).playerKey
+          : sanitizeLegendKey(payload.legendKey);
+        const prof = key ? legendsEngine.buildProfileResponse(key, key) : null;
+        result = { status: 200, json: (prof || { ...legendsEngine.buildCatalogResponse(), profile: null }) as unknown as Record<string, unknown> };
+      } else if (action === 'legends_profile') {
+        const target = sanitizeLegendKey(payload.targetKey);
+        const viewer = sanitizeLegendKey(payload.legendKey);
+        const prof = target ? legendsEngine.buildProfileResponse(target, viewer || undefined) : null;
+        result = prof
+          ? { status: 200, json: prof as unknown as Record<string, unknown> }
+          : { status: 404, json: { ok: false, error: 'ملف اللاعب غير موجود.' } };
+      } else if (action === 'legends_register_identity') {
+        result = {
+          status: 200,
+          json: legendsEngine.registerIdentity({
+            legendKey: payload.legendKey,
+            displayName: payload.displayName || authAcc?.displayName,
+            avatar: payload.avatar || authAcc?.avatar,
+            avatarBg: payload.avatarBg || authAcc?.avatarBg,
+            isPlus: payload.isPlus ?? authAcc?.plus?.isActive,
+            accountEmail: authAcc?.email,
+          }) as unknown as Record<string, unknown>,
+        };
+      } else if (action === 'legends_equip') {
+        const key = sanitizeLegendKey(payload.legendKey);
+        if (!key) {
+          result = { status: 400, json: { ok: false, error: 'يرجى تسجيل ملفك أولاً.' } };
+        } else {
+          const eq = legendsEngine.equipForPlayer({
+            playerKey: key,
+            equippedTitle: payload.equippedTitle === null ? null : typeof payload.equippedTitle === 'string' ? payload.equippedTitle : undefined,
+            favoriteBadgeId: payload.favoriteBadgeId === null ? null : typeof payload.favoriteBadgeId === 'string' ? payload.favoriteBadgeId : undefined,
+          });
+          result = { status: eq.ok ? 200 : 400, json: eq as unknown as Record<string, unknown> };
+        }
+      } else if (action === 'legends_ack_unlocks') {
+        const key = sanitizeLegendKey(payload.legendKey);
+        if (key) legendsEngine.ackUnlocks(key);
+        result = { status: 200, json: { ok: true } };
+      } else if (action === 'legends_notifications') {
+        const key = sanitizeLegendKey(payload.legendKey);
+        const list = key ? dataStore.legendNotifications?.[key] || [] : [];
+        result = { status: 200, json: { ok: true, notifications: list } };
+      } else if (action === 'legends_notifications_read') {
+        const key = sanitizeLegendKey(payload.legendKey);
+        if (key && dataStore.legendNotifications?.[key]) {
+          dataStore.legendNotifications[key] = dataStore.legendNotifications[key].map((n) => ({ ...n, read: true }));
+          persistStore(dataStore);
+        }
+        result = { status: 200, json: { ok: true } };
+      } else if (action.startsWith('admin_')) {
+        const authHeader = typeof payload._authHeader === 'string' ? payload._authHeader : '';
+        const bearerTok = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : String(payload.token || '');
+        if (!meta.isDevAdminHost || !isValidAdminToken(bearerTok)) {
+          result = { status: 401, json: { ok: false, error: 'جلسة الإدارة غير صالحة أو غير مصرح بها.' } };
+        } else if (action === 'admin_snapshot') {
+          result = { status: 200, json: { ok: true, snapshot: buildAdminSnapshot() } };
+        } else if (action === 'admin_action') {
+          const actRes = executeSuperAdminAction(payload);
+          result = { status: actRes.ok ? 200 : 400, json: actRes as unknown as Record<string, unknown> };
+        } else if (action === 'admin_report_update') {
+          const repId = String(payload._id || '');
+          const idx = dataStore.reports.findIndex((r) => r.id === repId);
+          if (idx === -1) {
+            result = { status: 404, json: { ok: false, error: 'البلاغ غير موجود.' } };
+          } else {
+            const st = String(payload.status || '');
+            if (['new', 'investigating', 'resolved'].includes(st)) {
+              dataStore.reports[idx] = { ...dataStore.reports[idx], status: st as BugReport['status'] };
+              if (st === 'resolved') {
+                notifyReportResolved(dataStore.reports[idx]);
+              }
+              persistStore(dataStore);
+              scheduleAdminBroadcast('report_updated');
+            }
+            result = { status: 200, json: { ok: true, report: dataStore.reports[idx] } };
+          }
+        } else if (action === 'admin_report_delete') {
+          const repId = String(payload._id || '');
+          dataStore.reports = dataStore.reports.filter((r) => r.id !== repId);
+          persistStore(dataStore);
+          scheduleAdminBroadcast('report_deleted');
+          result = { status: 200, json: { ok: true } };
+        } else if (action === 'admin_game_update') {
+          const gId = String(payload._id || '');
+          const idx = dataStore.games.findIndex((g) => g.id === gId);
+          if (idx === -1) {
+            result = { status: 404, json: { ok: false, error: 'اللعبة غير موجودة.' } };
+          } else {
+            dataStore.games[idx] = {
+              ...dataStore.games[idx],
+              ...(typeof payload.underMaintenance === 'boolean' ? { underMaintenance: payload.underMaintenance } : {}),
+              ...(typeof payload.isActive === 'boolean' ? { isActive: payload.isActive } : {}),
+            };
+            persistStore(dataStore);
+            broadcastCatalogUpdate();
+            scheduleAdminBroadcast('game_updated');
+            result = { status: 200, json: { ok: true, game: dataStore.games[idx] } };
+          }
+        } else if (action === 'admin_cheat_create') {
+          const actRes = executeSuperAdminAction({ action: 'cheats_create', text: payload.code, effectTitle: payload.effectTitle });
+          result = { status: actRes.ok ? 200 : 400, json: actRes as unknown as Record<string, unknown> };
+        } else if (action === 'admin_cheat_delete') {
+          const cId = String(payload._id || '');
+          dataStore.cheatCodes = (dataStore.cheatCodes || []).filter((c) => c.id !== cId);
+          persistStore(dataStore);
+          scheduleAdminBroadcast('cheats_updated');
+          result = { status: 200, json: { ok: true } };
+        } else if (action === 'admin_legends_badges_get') {
+          result = { status: 200, json: legendsEngine.buildAdminLegendsSnapshot() as unknown as Record<string, unknown> };
+        } else if (action === 'admin_legends_badges_save') {
+          const saveRes = legendsEngine.adminCreateOrUpdateBadge(payload, payload._id ? String(payload._id) : undefined);
+          result = { status: saveRes.ok ? 200 : 400, json: saveRes as unknown as Record<string, unknown> };
+        } else if (action === 'admin_legends_badges_delete') {
+          const delRes = legendsEngine.adminDeleteBadge(String(payload._id || ''));
+          result = { status: delRes.ok ? 200 : 400, json: delRes as unknown as Record<string, unknown> };
+        } else if (action === 'admin_legends_grant') {
+          const grantRes = legendsEngine.adminGrantBadge({
+            playerKey: String(payload.playerKey || ''),
+            badgeId: String(payload.badgeId || ''),
+            reason: String(payload.reason || ''),
+          });
+          result = { status: grantRes.ok ? 200 : 400, json: grantRes as unknown as Record<string, unknown> };
+        }
       }
       sendWs(ws, {
         type: 'ws_rpc_result',
@@ -4897,10 +6525,13 @@ wss.on('connection', (ws) => {
   });
 
   ws.on('close', () => {
+    adminSubscribers.delete(ws);
     handleJamrLiveWsClose(ws);
     handleDisconnect(ws, false);
+    scheduleAdminBroadcast('socket_close');
   });
   ws.on('error', () => {
+    adminSubscribers.delete(ws);
     handleJamrLiveWsClose(ws);
     handleDisconnect(ws, false);
   });
@@ -4911,6 +6542,10 @@ wss.on('connection', (ws) => {
 // ---------------------------------------------------------------------------
 async function startServer() {
   const isProd = process.env.NODE_ENV === 'production';
+
+  app.get('/api/health', (_req, res) => {
+    res.json({ ok: true, status: 'up', port: PORT });
+  });
 
   if (!isProd) {
     const { createServer: createViteServer } = await import('vite');
@@ -4942,8 +6577,12 @@ async function startServer() {
     });
   }
 
-  server.listen(PORT, '0.0.0.0', () => {
-    console.log(`[JAMR] Server listening on http://0.0.0.0:${PORT} (${isProd ? 'production' : 'development'})`);
+  server.on('error', (err) => {
+    console.error('[JAMR] Server listen error:', err);
+  });
+
+  server.listen(PORT, HOST, () => {
+    console.log(`[JAMR] Server listening on http://${HOST}:${PORT} (${isProd ? 'production' : 'development'})`);
   });
 }
 
