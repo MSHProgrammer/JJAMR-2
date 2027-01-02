@@ -60,9 +60,23 @@ export function loadLocalStoreSnapshot(): DataStoreSnapshot {
     overrides = {};
   }
 
-  const games: GameConfig[] = (Array.isArray(overrides.games) && overrides.games.length > 0
-    ? overrides.games
-    : DEFAULT_GAMES).filter((g) => g.id !== 'dub_mic' && g.id !== 'sound_mimic');
+  const rawSavedGames = Array.isArray(overrides.games) ? overrides.games : [];
+  const savedById = new Map(rawSavedGames.map((g) => [g.id, g]));
+  const mergedDefaults = DEFAULT_GAMES.map((def) => {
+    const saved = savedById.get(def.id);
+    if (!saved) return def;
+    return {
+      ...def,
+      ...saved,
+      imageUrl: def.imageUrl || saved.imageUrl,
+      bgGradient: def.bgGradient,
+      accentColor: def.accentColor,
+    };
+  });
+  const extraCustom = rawSavedGames.filter((g) => !DEFAULT_GAMES.some((d) => d.id === g.id));
+  const games: GameConfig[] = [...mergedDefaults, ...extraCustom].filter(
+    (g) => g.id !== 'dub_mic' && g.id !== 'sound_mimic'
+  );
 
   const defaultTopicMap = new Map(DEFAULT_100_TOPICS.map((t) => [t.id, t]));
   const topics = (

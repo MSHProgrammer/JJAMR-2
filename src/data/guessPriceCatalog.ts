@@ -40,6 +40,7 @@ export interface GuessPriceProduct {
   specs: string[];
   condition: string;
   imageUrl?: string;
+  fallbackImageUrl?: string;
   productUrl?: string;
   cityOrSeller?: string;
   isLive?: boolean;

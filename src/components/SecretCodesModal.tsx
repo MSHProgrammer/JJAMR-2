@@ -63,6 +63,8 @@ interface SecretCodesModalProps {
   onActivateHackerMode?: () => void;
   onActivateMouseMode?: () => void;
   onActivateAlhamdanMode?: () => void;
+  alhamdanArmed?: boolean;
+  onRemoveAlhamdanMode?: () => void;
   onUnlockAdmin?: (token: string | null) => void;
   onCheatActivated?: (cheats: ActiveCheatEntry[]) => void;
   onClose: () => void;
@@ -77,6 +79,8 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
   onActivateHackerMode,
   onActivateMouseMode,
   onActivateAlhamdanMode,
+  alhamdanArmed = false,
+  onRemoveAlhamdanMode,
   onUnlockAdmin,
   onCheatActivated,
   onClose,
@@ -477,6 +481,31 @@ export const SecretCodesModal: React.FC<SecretCodesModalProps> = ({
               <span>{loading ? 'جاري التحقق...' : 'تفعيل الكود الآن'}</span>
             </button>
           </form>
+
+          {alhamdanArmed && onRemoveAlhamdanMode && (
+            <div className="rounded-2xl bg-[#3B0A0D] border-2 border-[#F5C451]/60 p-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="text-xs font-black text-[#FDE68A]">
+                  كود سري مفعّل: <span className="font-mono">alhamdan</span>
+                </div>
+                <div className="text-[11px] font-bold text-[#FFF4E6]/85 mt-0.5">
+                  يعمل عند الاقتراب من الخسارة داخل الأونلاين فقط
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  SoundFX.playClick();
+                  onRemoveAlhamdanMode();
+                  setSuccessMsg('تم حذف كود alhamdan وإيقاف استخدامه.');
+                }}
+                className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black inline-flex items-center gap-1.5 cursor-pointer shrink-0 shadow-xs"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>حذف الكود (عدم استعماله)</span>
+              </button>
+            </div>
+          )}
 
           {activeCheats.length > 0 && (
             <div className="pt-3 border-t border-amber-100 space-y-2.5">

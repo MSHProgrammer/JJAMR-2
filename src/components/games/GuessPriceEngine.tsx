@@ -30,8 +30,59 @@ import {
   GuessStoreId,
   buildStoreProductUrl,
 } from '../../data/guessPriceCatalog';
+import { GUESS_PRICE_REAL_SNAPSHOT } from '../../data/guessPriceRealSnapshot';
 import { SoundFX } from '../../utils/soundFx';
 import { apiFetchJson } from '../../utils/apiClient';
+
+const STORES_CYCLE: GuessStoreId[] = ['amazon', 'noon', 'aliexpress', 'shein', 'haraj'];
+
+function mapSnapshotProducts(
+  categoryFilter: GuessCategoryId | 'all',
+  storeFilter: GuessStoreId | 'all'
+): GuessPriceProduct[] {
+  const filtered =
+    categoryFilter === 'all'
+      ? GUESS_PRICE_REAL_SNAPSHOT
+      : GUESS_PRICE_REAL_SNAPSHOT.filter((p) => p.category === categoryFilter);
+  const source = filtered.length > 0 ? filtered : GUESS_PRICE_REAL_SNAPSHOT;
+  return source.map((p, idx) => {
+    const resolvedStore: GuessStoreId =
+      storeFilter !== 'all'
+        ? storeFilter
+        : GUESS_STORE_MAP[p.storeId as GuessStoreId]
+          ? (p.storeId as GuessStoreId)
+          : STORES_CYCLE[idx % STORES_CYCLE.length];
+    const brandName = p.brand || 'منتج أصلي';
+    const searchQuery =
+      brandName &&
+      brandName !== 'منتج أصلي' &&
+      brandName !== 'منتج عالمي' &&
+      !p.title.toLowerCase().includes(brandName.toLowerCase())
+        ? `${brandName} ${p.title}`
+        : p.title;
+    return {
+      id: p.id,
+      storeId: resolvedStore,
+      categoryId: (GUESS_CATEGORY_MAP[p.category as GuessCategoryId]
+        ? p.category
+        : 'home') as GuessCategoryId,
+      title: p.title,
+      modelKey: `${brandName} ${p.title}`.trim().toLowerCase(),
+      brand: brandName,
+      priceSar: Number(p.priceSar) || 120,
+      specs:
+        Array.isArray(p.specs) && p.specs.length > 0
+          ? p.specs
+          : ['منتج متاح عبر المتجر الإلكتروني'],
+      condition: p.condition || 'جديد',
+      imageUrl: p.image,
+      fallbackImageUrl: p.image,
+      productUrl: buildStoreProductUrl(resolvedStore, searchQuery),
+      cityOrSeller: GUESS_STORE_MAP[resolvedStore].name,
+      isLive: true,
+    };
+  });
+}
 
 const USED_IDS_STORAGE_KEY = 'jamr_guess_price_seen_real_v3';
 const USED_MODELS_STORAGE_KEY = 'jamr_guess_price_seen_models_real_v3';
@@ -112,8 +163,11 @@ export const GuessPriceEngine: React.FC<GuessPriceEngineProps> = ({ onExit }) =>
   const [roundWinnerPicked, setRoundWinnerPicked] = useState<string | null>(null);
   const [imgFailed, setImgFailed] = useState<boolean>(false);
   const [imgLoading, setImgLoading] = useState<boolean>(true);
-  const [liveProducts, setLiveProducts] = useState<GuessPriceProduct[]>([]);
-  const [liveLoading, setLiveLoading] = useState<boolean>(true);
+  const [usingFallbackImg, setUsingFallbackImg] = useState<boolean>(false);
+  const [liveProducts, setLiveProducts] = useState<GuessPriceProduct[]>(() =>
+    mapSnapshotProducts('all', 'all')
+  );
+  const [liveLoading, setLiveLoading] = useState<boolean>(false);
   const [liveError, setLiveError] = useState<string>('');
 
   const requiredParticipantCount =
@@ -122,11 +176,13 @@ export const GuessPriceEngine: React.FC<GuessPriceEngineProps> = ({ onExit }) =>
   const activeDraftSlice = namesDraft.slice(0, requiredParticipantCount);
   const allNamesFilled = activeDraftSlice.every((n) => n.trim().length > 0);
 
-  // Fetch ALL real products with verified matching images & direct store links
+  // Seed instantly from real verified snapshot, then refresh from live server (never blocks the player!)
   useEffect(() => {
     let cancelled = false;
-    setLiveLoading(true);
+    const instantSnapshot = mapSnapshotProducts(categoryFilter, storeFilter);
+    setLiveProducts(instantSnapshot);
     setLiveError('');
+    setLiveLoading(true);
     const catParam = categoryFilter === 'all' ? 'all' : categoryFilter;
     const storeParam = storeFilter === 'all' ? 'all' : storeFilter;
     void apiFetchJson<{
@@ -139,6 +195,7 @@ export const GuessPriceEngine: React.FC<GuessPriceEngineProps> = ({ onExit }) =>
         storeId?: string;
         priceSar: number;
         image?: string;
+        directImage?: string;
         productUrl?: string;
         specs?: string[];
         condition?: string;
@@ -149,20 +206,18 @@ export const GuessPriceEngine: React.FC<GuessPriceEngineProps> = ({ onExit }) =>
       if (cancelled) return;
       setLiveLoading(false);
       if (!res.ok || !res.data?.ok || !Array.isArray(res.data.products)) {
-        setLiveProducts([]);
-        setLiveError('تعذّر تحميل صور المنتجات الحقيقية حالياً. حاول مرة أخرى.');
+        // Keep instant verified snapshot silently so the player can always play!
         return;
       }
-      const storesCycle: GuessStoreId[] = ['amazon', 'noon', 'aliexpress', 'shein', 'haraj'];
       const normalized: GuessPriceProduct[] = res.data.products
-        .filter((p) => typeof p.image === 'string' && p.image.length > 0)
+        .filter((p) => (typeof p.image === 'string' && p.image.length > 0) || (typeof p.directImage === 'string' && p.directImage.length > 0))
         .map((p, idx) => {
           const resolvedStore: GuessStoreId =
             storeFilter !== 'all'
               ? storeFilter
               : p.storeId && GUESS_STORE_MAP[p.storeId as GuessStoreId]
                 ? (p.storeId as GuessStoreId)
-                : storesCycle[idx % storesCycle.length];
+                : STORES_CYCLE[idx % STORES_CYCLE.length];
           const brandName = p.brand || 'منتج أصلي';
           const searchQuery =
             brandName &&
@@ -171,6 +226,11 @@ export const GuessPriceEngine: React.FC<GuessPriceEngineProps> = ({ onExit }) =>
             !p.title.toLowerCase().includes(brandName.toLowerCase())
               ? `${brandName} ${p.title}`
               : p.title;
+          const directUrl = p.directImage && p.directImage.startsWith('https://')
+            ? p.directImage
+            : p.image && p.image.startsWith('https://')
+              ? p.image
+              : undefined;
           return {
             id: p.id,
             storeId: resolvedStore,
@@ -186,15 +246,15 @@ export const GuessPriceEngine: React.FC<GuessPriceEngineProps> = ({ onExit }) =>
                 ? p.specs
                 : ['منتج متاح عبر المتجر الإلكتروني'],
             condition: p.condition || 'جديد',
-            imageUrl: p.image,
+            imageUrl: directUrl || p.image,
+            fallbackImageUrl: directUrl,
             productUrl: p.productUrl || buildStoreProductUrl(resolvedStore, searchQuery),
             cityOrSeller: GUESS_STORE_MAP[resolvedStore].name,
             isLive: true,
           };
         });
-      setLiveProducts(normalized);
-      if (normalized.length === 0) {
-        setLiveError('لا توجد منتجات بصور حقيقية متاحة لهذا الاختيار حالياً.');
+      if (normalized.length > 0) {
+        setLiveProducts(normalized);
       }
     });
     return () => {
@@ -209,6 +269,7 @@ export const GuessPriceEngine: React.FC<GuessPriceEngineProps> = ({ onExit }) =>
   useEffect(() => {
     setImgFailed(false);
     setImgLoading(true);
+    setUsingFallbackImg(false);
     // Preload next product's real image so switching rounds feels instant
     const nextImg = deck[roundIdx + 1]?.imageUrl;
     if (nextImg) {
@@ -217,7 +278,7 @@ export const GuessPriceEngine: React.FC<GuessPriceEngineProps> = ({ onExit }) =>
     }
   }, [currentProduct?.id, deck, roundIdx]);
 
-  const canStart = allNamesFilled && !liveLoading && liveProducts.length > 0;
+  const canStart = allNamesFilled && liveProducts.length > 0;
 
   const startGame = () => {
     if (!canStart) return;
@@ -700,17 +761,13 @@ export const GuessPriceEngine: React.FC<GuessPriceEngineProps> = ({ onExit }) =>
                 : 'bg-slate-200 text-slate-600 border-2 border-rose-300 cursor-not-allowed'
             }`}
           >
-            {liveLoading && <Loader2 className="w-5 h-5 animate-spin" />}
+            {liveLoading && liveProducts.length === 0 && <Loader2 className="w-5 h-5 animate-spin" />}
             <span>
-              {liveLoading
-                ? 'جارٍ تجهيز المنتجات بصورها الحقيقية...'
-                : !allNamesFilled
-                  ? playMode === 'solo'
-                    ? 'أدخل أسماء جميع اللاعبين أولاً'
-                    : 'أدخل أسماء جميع الفرق أولاً'
-                  : liveProducts.length === 0
-                    ? 'لا توجد منتجات متاحة حالياً'
-                    : 'ابدأ تحدي خمّن السعر'}
+              {!allNamesFilled
+                ? playMode === 'solo'
+                  ? 'أدخل أسماء جميع اللاعبين أولاً'
+                  : 'أدخل أسماء جميع الفرق أولاً'
+                : 'ابدأ تحدي خمّن السعر'}
             </span>
           </button>
         </div>
@@ -732,10 +789,23 @@ export const GuessPriceEngine: React.FC<GuessPriceEngineProps> = ({ onExit }) =>
                     </div>
                   )}
                   <img
-                    src={currentProduct.imageUrl}
+                    src={
+                      usingFallbackImg && currentProduct.fallbackImageUrl
+                        ? currentProduct.fallbackImageUrl
+                        : currentProduct.imageUrl
+                    }
                     alt={currentProduct.title}
+                    referrerPolicy="no-referrer"
                     onLoad={() => setImgLoading(false)}
                     onError={() => {
+                      if (
+                        !usingFallbackImg &&
+                        currentProduct.fallbackImageUrl &&
+                        currentProduct.fallbackImageUrl !== currentProduct.imageUrl
+                      ) {
+                        setUsingFallbackImg(true);
+                        return;
+                      }
                       setImgLoading(false);
                       setImgFailed(true);
                     }}

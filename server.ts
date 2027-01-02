@@ -1273,6 +1273,16 @@ app.get('/api/guess-price/live', async (req, res) => {
       const searchQuery = p.brand && p.brand !== 'منتج أصلي' && p.brand !== 'منتج عالمي' && !p.title.toLowerCase().includes(p.brand.toLowerCase())
         ? `${p.brand} ${p.title}`
         : p.title;
+      let directImage = p.image;
+      try {
+        if (p.image.startsWith('/api/guess-price/image-proxy?')) {
+          const parsed = new URL(p.image, 'http://localhost');
+          const orig = parsed.searchParams.get('url');
+          if (orig && orig.startsWith('https://')) directImage = orig;
+        }
+      } catch {
+        // keep original
+      }
       return {
         id: p.id,
         title: p.title,
@@ -1281,6 +1291,7 @@ app.get('/api/guess-price/live', async (req, res) => {
         storeId: effectiveStore,
         priceSar: p.priceSar,
         image: p.image,
+        directImage,
         productUrl: buildServerStoreSearchUrl(effectiveStore, searchQuery),
         specs: p.specs,
         condition: p.condition,

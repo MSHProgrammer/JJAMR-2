@@ -576,7 +576,7 @@ export const Header: React.FC<HeaderProps> = ({
                 >
                   <span className="flex items-center gap-2">
                     <LogIn className="w-4 h-4 text-emerald-600" />
-                    <span>{accountSession ? 'حسابي' : 'تسجيل الدخول (اختياري)'}</span>
+                    <span>{accountSession ? 'حسابي' : 'تسجيل الدخول'}</span>
                   </span>
                   <span className="text-[10px] text-[#6B4E40] truncate max-w-[100px]">
                     {accountSession ? accountSession.email : 'لحفظ حسابك'}
@@ -596,12 +596,10 @@ export const Header: React.FC<HeaderProps> = ({
                     <Users className="w-4 h-4 text-teal-600" />
                     <span>الأصدقاء</span>
                   </span>
-                  {username ? (
+                  {username && (
                     <span className="text-[10px] font-mono text-teal-700 bg-teal-50 px-2 py-0.5 rounded-full">
                       @{username}
                     </span>
-                  ) : (
-                    <span className="text-[10px] text-orange-600">أنشئ @يوزر</span>
                   )}
                 </button>
 

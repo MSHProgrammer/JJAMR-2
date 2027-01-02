@@ -241,7 +241,26 @@ export default function App() {
     let shouldFetchJamrain = lastCatalogVersionRef.current === null;
 
     if (catRes.ok && catRes.data) {
-      if (Array.isArray(catRes.data.games) && catRes.data.games.length > 0) setGames(catRes.data.games);
+      if (Array.isArray(catRes.data.games) && catRes.data.games.length > 0) {
+        const byId = new Map(catRes.data.games.map((g) => [g.id, g]));
+        const merged = DEFAULT_GAMES.map((def) => {
+          const remote = byId.get(def.id);
+          if (!remote) return def;
+          return {
+            ...def,
+            ...remote,
+            imageUrl: def.imageUrl || remote.imageUrl,
+            bgGradient: def.bgGradient,
+            accentColor: def.accentColor,
+          };
+        });
+        const extras = catRes.data.games.filter(
+          (g) => !DEFAULT_GAMES.some((d) => d.id === g.id)
+        );
+        setGames(
+          [...merged, ...extras].filter((g) => g.id !== 'dub_mic' && g.id !== 'sound_mimic')
+        );
+      }
       if (Array.isArray(catRes.data.barrahCategories) && catRes.data.barrahCategories.length > 0) {
         setBarrahCategories(catRes.data.barrahCategories);
       }
@@ -751,6 +770,20 @@ export default function App() {
     });
   };
 
+  const handleRemoveAlhamdanMode = () => {
+    saveAlhamdanArmed(false);
+    setAlhamdanArmed(false);
+    SoundFX.playClick();
+    handleIncomingNotification({
+      id: `alhamdan_removed_${Date.now()}`,
+      type: 'system',
+      title: 'تم حذف كود alhamdan',
+      body: 'تم إيقاف الكود السري وعدم استعماله.',
+      createdAt: Date.now(),
+      read: false,
+    });
+  };
+
   const handleUnlockAdmin = (token: string | null) => {
     try {
       window.localStorage.setItem('jamr_admin_unlocked_v1', 'true');
@@ -1040,6 +1073,7 @@ export default function App() {
               username={username}
               plusStatus={plusStatus}
               alhamdanArmed={alhamdanArmed}
+              onRemoveAlhamdanCode={handleRemoveAlhamdanMode}
               onUpdatePlayerAvatar={handleSaveAvatar}
               onUpdatePlayerAvatarBg={handleSaveAvatarBg}
               onOpenAvatarCropper={handleOpenAvatarCropper}
@@ -1218,6 +1252,8 @@ export default function App() {
               setShowSecretCodesModal(false);
               handleActivateAlhamdanMode();
             }}
+            alhamdanArmed={alhamdanArmed}
+            onRemoveAlhamdanMode={handleRemoveAlhamdanMode}
             onUnlockAdmin={(tok) => {
               setShowSecretCodesModal(false);
               handleUnlockAdmin(tok);

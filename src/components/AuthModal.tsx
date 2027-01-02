@@ -133,7 +133,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
         <div className="flex items-center justify-between px-6 py-4 border-b border-amber-200 bg-[#FFF8EE]">
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-5 h-5 text-orange-500" />
-            <h2 className="text-lg font-black text-[#23140E]">حسابك الاختياري في جَمْر</h2>
+            <h2 className="text-lg font-black text-[#23140E]">حسابك في جَمْر</h2>
           </div>
           <button
             type="button"
@@ -146,8 +146,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({
 
         <div className="p-6 space-y-5">
           <div className="rounded-2xl bg-amber-50 border border-amber-200 p-3.5 text-xs text-[#5A3E32] leading-relaxed">
-            تسجيل الدخول <span className="font-black text-[#23140E]">اختياري تماماً للّعب</span>، وفائدته الأساسية هي{' '}
-            <span className="font-black text-orange-700">حفظ حسابك وبياناتك</span> عند تغيير الجهاز أو المتصفح —{' '}
+            سجّل دخولك لحفظ <span className="font-black text-orange-700">حسابك وبياناتك</span> عند تغيير الجهاز أو المتصفح —{' '}
             <span className="font-bold">ولا نرسل أي رسائل على بريدك الإلكتروني.</span>
           </div>
 

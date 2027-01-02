@@ -8,6 +8,7 @@ import {
   Scale,
   Ban,
   Lock,
+  Trash2,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 import { SoundFX } from '../utils/soundFx';
@@ -73,6 +74,7 @@ interface AlhamdanCheatPageProps {
   totalPlayers: number;
   onSelectPerk: (perkId: AlhamdanPerkId) => void;
   onSkip: () => void;
+  onRemoveCode?: () => void;
 }
 
 export const AlhamdanCheatPage: React.FC<AlhamdanCheatPageProps> = ({
@@ -83,6 +85,7 @@ export const AlhamdanCheatPage: React.FC<AlhamdanCheatPageProps> = ({
   totalPlayers,
   onSelectPerk,
   onSkip,
+  onRemoveCode,
 }) => {
   const [selectedId, setSelectedId] = useState<AlhamdanPerkId | null>(null);
 
@@ -197,20 +200,36 @@ export const AlhamdanCheatPage: React.FC<AlhamdanCheatPageProps> = ({
             })}
           </div>
 
-          {/* 6th Option: Do Nothing */}
-          <div className="pt-2 border-t border-[#F5C451]/25 flex flex-col sm:flex-row items-center justify-between gap-3">
+          {/* 6th Option: Do Nothing + Permanent Remove Code Option */}
+          <div className="pt-3 border-t border-[#F5C451]/25 flex flex-col sm:flex-row items-center justify-between gap-3">
             <span className="text-[11px] font-bold text-[#FDE68A]/80">
               ملاحظة: هذا كود سري يعمل مرة واحدة فقط لكل مباراة أونلاين.
             </span>
-            <button
-              type="button"
-              disabled={selectedId !== null}
-              onClick={handleDecline}
-              className="w-full sm:w-auto px-6 py-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/30 text-[#FFF4E6] font-black text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors disabled:opacity-50"
-            >
-              <Ban className="w-4 h-4" />
-              <span>ما أبي شي</span>
-            </button>
+            <div className="flex flex-wrap items-center justify-center sm:justify-end gap-2.5 w-full sm:w-auto">
+              {onRemoveCode && (
+                <button
+                  type="button"
+                  disabled={selectedId !== null}
+                  onClick={() => {
+                    SoundFX.playClick();
+                    onRemoveCode();
+                  }}
+                  className="px-4 py-3 rounded-xl bg-rose-700/80 hover:bg-rose-600 border border-rose-400/50 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors disabled:opacity-50"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  <span>حذف الكود (عدم استعماله)</span>
+                </button>
+              )}
+              <button
+                type="button"
+                disabled={selectedId !== null}
+                onClick={handleDecline}
+                className="px-6 py-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/30 text-[#FFF4E6] font-black text-sm flex items-center justify-center gap-2 cursor-pointer transition-colors disabled:opacity-50"
+              >
+                <Ban className="w-4 h-4" />
+                <span>ما أبي شي</span>
+              </button>
+            </div>
           </div>
         </div>
       </div>

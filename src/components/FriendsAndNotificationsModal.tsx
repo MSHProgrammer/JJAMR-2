@@ -423,7 +423,7 @@ export const FriendsAndNotificationsModal: React.FC<FriendsAndNotificationsModal
               <Bell className="w-5 h-5 text-orange-500" />
             )}
             <h2 className="text-lg font-black text-[#23140E]">
-              {tab === 'friends' ? 'الأصدقاء واليوزر نيم الفريد' : 'مركز الإشعارات'}
+              {tab === 'friends' ? 'الأصدقاء' : 'مركز الإشعارات'}
             </h2>
           </div>
           <button
@@ -491,69 +491,6 @@ export const FriendsAndNotificationsModal: React.FC<FriendsAndNotificationsModal
               </a>
             </div>
           )}
-
-          {/* Mandatory Unique Username Card */}
-          <div className="rounded-2xl bg-[#FFF8EE] border-2 border-amber-200 p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-black text-orange-800">
-                <AtSign className="w-4 h-4 text-orange-500" />
-                <span>
-                  {registered && username
-                    ? `يوزر نيمك الموثّق: @${username}`
-                    : 'شرط أساسي: أنشئ يوزر نيم غير مكرر لإضافة الأصدقاء'}
-                </span>
-              </div>
-              {registered && (
-                <div className="flex items-center gap-2">
-                  <span className="text-[11px] font-black text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">
-                    موثّق وفريد
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setShowHandleEditor((v) => !v)}
-                    className="text-[10px] font-black text-orange-700 bg-white border border-amber-300 px-2.5 py-0.5 rounded-full hover:bg-amber-50 cursor-pointer"
-                  >
-                    {showHandleEditor ? 'إخفاء' : 'تغيير / لصق كود إدارة'}
-                  </button>
-                </div>
-              )}
-            </div>
-
-            {(!registered || showHandleEditor) && (
-              <form onSubmit={handleRegisterUsername} className="space-y-2">
-                <div className="flex flex-col sm:flex-row gap-2">
-                  <div className="relative flex-1">
-                    <span className="absolute right-3 top-1/2 -translate-y-1/2 font-mono font-black text-orange-500">
-                      @
-                    </span>
-                    <input
-                      type="text"
-                      value={handleInput}
-                      onChange={(e) => {
-                        setHandleInput(e.target.value.replace(/\s+/g, ''));
-                        setHandleError('');
-                      }}
-                      placeholder="اكتب يوزرك (abu_fahad) أو الصق رابط/كود الإدارة"
-                      dir="ltr"
-                      className="w-full rounded-xl bg-white border border-amber-200 pr-8 pl-3 py-2 text-sm font-mono font-bold text-[#23140E]"
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={registering}
-                    className="px-5 py-2 rounded-xl bg-gradient-to-l from-orange-500 to-amber-500 text-white font-black text-xs cursor-pointer shrink-0 disabled:opacity-50"
-                  >
-                    {registering ? 'جاري التحقق...' : 'حجز وتفعيل اليوزر نيم'}
-                  </button>
-                </div>
-                <div className="text-[10px] font-bold text-[#7C5D4F]">
-                  تقدر تكتب يوزرك مباشرة أو تلصق رابط/كود الاستلام القادم من الإدارة لاستلام اليوزر فوراً.
-                </div>
-              </form>
-            )}
-            {handleError && <p className="text-xs font-bold text-rose-700">{handleError}</p>}
-            {handleSuccess && <p className="text-xs font-bold text-emerald-700">{handleSuccess}</p>}
-          </div>
 
           {tab === 'friends' ? (
             <>

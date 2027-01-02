@@ -51,6 +51,7 @@ interface OnlineGameViewProps {
   username?: string;
   plusStatus: JamrPlusStatus;
   alhamdanArmed?: boolean;
+  onRemoveAlhamdanCode?: () => void;
   onUpdatePlayerAvatar?: (avatarId: string) => void;
   onUpdatePlayerAvatarBg?: (bg: string) => void;
   onOpenAvatarCropper?: () => void;
@@ -79,6 +80,7 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
   username,
   plusStatus,
   alhamdanArmed = false,
+  onRemoveAlhamdanCode,
   onUpdatePlayerAvatar,
   onUpdatePlayerAvatarBg,
   onOpenAvatarCropper,
@@ -480,6 +482,10 @@ export const OnlineGameView: React.FC<OnlineGameViewProps> = ({
             totalPlayers={alhamdanActivePlayers.length}
             onSelectPerk={handleApplyAlhamdanPerk}
             onSkip={() => setShowAlhamdanPage(false)}
+            onRemoveCode={() => {
+              setShowAlhamdanPage(false);
+              onRemoveAlhamdanCode?.();
+            }}
           />
         )}
 
